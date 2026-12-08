@@ -16,6 +16,9 @@ python3 scripts/collect_issues.py --limit 500
 This checks the newest closed Airflow bugs and keeps those fixed by a merged pull
 request. Results go to `data/raw/issues.jsonl`, which is not committed.
 
+Airflow has over 8,600 closed bugs. Use `--limit 10000` to check them all. If the
+run stops early, use the same command again and it continues where it left off.
+
 ## Run the tests
 
 ```bash
