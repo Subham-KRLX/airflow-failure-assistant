@@ -98,25 +98,50 @@ def to_record(issue):
     }
 
 
+def load_progress(path):
+    """Return the saved progress of an unfinished run, or a fresh start."""
+    if path.exists():
+        return json.loads(path.read_text())
+    return {'cursor': None, 'checked': 0, 'kept': 0, 'size': 0}
+
+
+def save_progress(path, progress):
+    # Write to a second file first, so a crash never leaves half-written progress.
+    temp = path.with_suffix('.progress.tmp')
+    temp.write_text(json.dumps(progress))
+    temp.replace(path)
+
+
 def collect(limit, output):
-    token, cursor, checked, kept = get_token(), None, 0, 0
+    token = get_token()
     output.parent.mkdir(parents=True, exist_ok=True)
-    partial = output.with_suffix('.partial')
-    with partial.open('w') as file:
-        while checked < limit:
-            page = fetch_page(token, cursor, min(PAGE_SIZE, limit - checked))
-            for issue in page['nodes']:
-                checked += 1
-                record = to_record(issue)
-                if record:
-                    file.write(json.dumps(record) + '\n')
-                    kept += 1
-            print(f'Checked {checked} bugs, kept {kept} with a merged fix', flush=True)
+    partial, progress_file = output.with_suffix('.partial'), output.with_suffix('.progress')
+    progress = load_progress(progress_file)
+    if progress['checked']:
+        print(f"Resuming after {progress['checked']} bugs", flush=True)
+    with partial.open('r+b' if progress['checked'] else 'wb') as file:
+        # Drop anything written after the last saved page, so no bug is stored twice.
+        file.truncate(progress['size'])
+        file.seek(progress['size'])
+        while progress['checked'] < limit:
+            page = fetch_page(token, progress['cursor'], min(PAGE_SIZE, limit - progress['checked']))
+            records = [record for record in map(to_record, page['nodes']) if record]
+            for record in records:
+                file.write((json.dumps(record) + '\n').encode())
+            file.flush()
+            progress = {
+                'cursor': page['pageInfo']['endCursor'],
+                'checked': progress['checked'] + len(page['nodes']),
+                'kept': progress['kept'] + len(records),
+                'size': file.tell(),
+            }
+            save_progress(progress_file, progress)
+            print(f"Checked {progress['checked']} bugs, kept {progress['kept']} with a merged fix", flush=True)
             if not page['pageInfo']['hasNextPage']:
                 break
-            cursor = page['pageInfo']['endCursor']
     # Replace the old file only after a complete run.
     partial.replace(output)
+    progress_file.unlink(missing_ok=True)
     print(f'Saved to {output}')
 
 
