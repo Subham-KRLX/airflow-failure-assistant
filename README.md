@@ -3,7 +3,7 @@
 A tool that will take a failed Apache Airflow task log, find similar solved
 issues, and suggest a likely fix with links.
 
-**Status:** early work. Only the data collector and a quality check exist so far.
+**Status:** early work. The data collector, a quality check and error labels exist so far.
 
 ## Collect the data
 
@@ -27,6 +27,17 @@ python3 scripts/check_quality.py
 
 This counts duplicates, empty reports, bugs with a full traceback, and fixes that
 mention the number of their issue.
+
+## Label the errors
+
+```bash
+python3 scripts/label_errors.py
+```
+
+This saves every bug to `data/processed/bugs.jsonl` with the kind of error its
+report shows: a full `traceback`, a one-line Python `exception`, an Airflow `log`
+error line, or none. Bugs with an error are used as test questions, because the
+error is what a user would paste. All bugs stay searchable.
 
 ## Run the tests
 
