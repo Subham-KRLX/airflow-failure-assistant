@@ -1,9 +1,9 @@
 # Airflow Failure Assistant
 
-A tool that will take a failed Apache Airflow task log, find similar solved
-issues, and suggest a likely fix with links.
+A tool that will take an Apache Airflow issue or error, find similar bugs that
+were already fixed, and predict which files need a fix.
 
-**Status:** early work. The data collector, a quality check and error labels exist so far.
+**Status:** early work. The data is collected, labeled and cleaned. Search comes next.
 
 ## Collect the data
 
@@ -38,6 +38,28 @@ This saves every bug to `data/processed/bugs.jsonl` with the kind of error its
 report shows: a full `traceback`, a one-line Python `exception`, an Airflow `log`
 error line, or none. Bugs with an error are used as test questions, because the
 error is what a user would paste. All bugs stay searchable.
+
+## Complete the file lists
+
+```bash
+python3 scripts/collect_files.py
+```
+
+The collector saves at most 50 changed files per fix. This downloads the full
+list for the few fixes that changed more.
+
+## Clean the text
+
+```bash
+python3 scripts/clean_text.py
+```
+
+This saves every bug to `data/processed/clean_bugs.jsonl`, with:
+
+- form text removed, and times, IDs and machine paths replaced
+- the Airflow version, if the report gives one
+- issue numbers removed from fixes, so they cannot give away the answer
+- the same path for a file before and after Airflow moved its code in 2024 and 2025
 
 ## Run the tests
 
