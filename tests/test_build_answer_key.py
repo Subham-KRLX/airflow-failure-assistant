@@ -12,7 +12,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/build_answer_key.py'
 
 class SourceFileTests(unittest.TestCase):
     def test_keeps_code_and_config(self):
-        for path in ('airflow/models/dag.py', 'chart/values.yaml', 'airflow/ui/src/pages/Dag.tsx'):
+        for path in ('airflow/models/dag.py', 'chart/values.yaml', 'airflow/ui/src/pages/Dag.tsx',
+                     'airflow/kubernetes/pod_generator.py'):
             self.assertTrue(is_source(path), path)
 
     def test_skips_tests_docs_changelogs_and_generated_files(self):
@@ -21,6 +22,8 @@ class SourceFileTests(unittest.TestCase):
             'docs/apache-airflow/index.rst', 'docker-stack-docs/build.txt', 'README.md',
             'newsfragments/123.bugfix.rst', 'RELEASE_NOTES.rst',
             'airflow/ui/openapi-gen/requests/types.gen.ts', 'airflow/www/yarn.lock', 'images/logo.png',
+            'airflow/sdk/api/datamodels/_generated.py', 'airflow/api_fastapi/core_api/openapi/v2-rest-api-generated.yaml',
+            'generated/provider_dependencies.json', 'ts-sdk/src/generated/supervisor.ts',
         ):
             self.assertFalse(is_source(path), path)
 

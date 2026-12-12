@@ -21,8 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUT = ROOT / 'data/processed/clean_bugs.jsonl'
 OUTPUT = ROOT / 'data/processed/answer_key.jsonl'
 
-NOT_SOURCE_FOLDERS = {'tests', 'test', 'helm-tests', 'helm_tests', 'docs', 'newsfragments', 'images', 'openapi-gen'}
-NOT_SOURCE_ENDINGS = ('.rst', '.md', '.png', '.svg', '.md5sum', '.lock')
+NOT_SOURCE_FOLDERS = {
+    'tests', 'test', 'helm-tests', 'helm_tests', 'docs', 'newsfragments', 'images', 'openapi-gen', 'generated',
+}
+NOT_SOURCE_ENDINGS = ('.rst', '.md', '.png', '.svg', '.md5sum', '.sha256sum', '.lock')
 NOT_SOURCE_NAMES = ('CHANGELOG', 'RELEASE_NOTES', 'UPDATING')
 
 # A fix that changes more source files is a refactor or a rename, not a targeted fix.
@@ -43,7 +45,8 @@ def is_source(path):
         return False
     if name.startswith('test_') or name.endswith('_test.py') or name == 'conftest.py':
         return False
-    if name.endswith(NOT_SOURCE_ENDINGS) or '.gen.' in name:
+    # Generated files, e.g. "types.gen.ts", "_generated.py" or "v2-rest-api-generated.yaml".
+    if name.endswith(NOT_SOURCE_ENDINGS) or '.gen.' in name or name.split('.')[0].endswith('generated'):
         return False
     return not name.upper().startswith(NOT_SOURCE_NAMES)
 
