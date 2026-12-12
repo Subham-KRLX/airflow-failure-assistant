@@ -2,10 +2,12 @@
 
 Usage: python3 scripts/build_answer_key.py
 
-Two bugs are related if their fixes changed the same source files. A file that
-many bugs changed says little, so it counts for less. Tests, docs, changelogs
-and generated files do not count.
+Two bugs are related if their fixes changed the same source files, or if one
+report links to the other bug or to its fix. A file that many bugs changed says
+little, so it counts for less. Tests, docs, changelogs and generated files do
+not count.
 """
+import re
 from collections import defaultdict
 from itertools import combinations
 
@@ -15,6 +17,10 @@ NOT_SOURCE_NAMES = ('CHANGELOG', 'RELEASE_NOTES', 'UPDATING')
 
 # A fix that changes more source files is a refactor or a rename, not a targeted fix.
 MAX_FIX_FILES = 20
+
+# "#12345" or a link to an issue or pull request. Airflow numbers have at least
+# 4 digits, so short numbers like "step #2" are not read as links.
+REFERENCE = re.compile(r'(?:github\.com/apache/airflow/(?:issues|pull)/|(?<![\w/&])#)(\d{4,})\b')
 
 
 def is_source(path):
@@ -51,3 +57,22 @@ def file_scores(files_by_bug):
         for pair in combinations(sorted(numbers), 2):
             scores[pair] += 1 / len(numbers)
     return dict(scores)
+
+
+def linked_pairs(bugs):
+    """Return the pairs of bugs where one report links to the other bug or to its fix.
+
+    Uses the original body, because cleaning removes issue numbers.
+    """
+    bugs_by_number = defaultdict(set)
+    for bug in bugs:
+        bugs_by_number[bug['number']].add(bug['number'])
+        for fix in bug['fixes']:
+            bugs_by_number[fix['number']].add(bug['number'])
+    pairs = set()
+    for bug in bugs:
+        for reference in REFERENCE.findall(bug['body'] or ''):
+            for other in bugs_by_number.get(int(reference), ()):
+                if other != bug['number']:
+                    pairs.add(tuple(sorted((bug['number'], other))))
+    return pairs

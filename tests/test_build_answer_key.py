@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.build_answer_key import MAX_FIX_FILES, file_scores, is_source, source_files
+from scripts.build_answer_key import MAX_FIX_FILES, file_scores, is_source, linked_pairs, source_files
 
 
 class SourceFileTests(unittest.TestCase):
@@ -35,6 +35,30 @@ class FileScoreTests(unittest.TestCase):
     def test_leaves_out_huge_fixes(self):
         huge = {f'f{i}.py' for i in range(MAX_FIX_FILES + 1)}
         self.assertEqual(file_scores({1: huge, 2: {'f0.py'}}), {})
+
+
+def bug(number, body='', fixes=()):
+    return {'number': number, 'body': body, 'fixes': [{'number': fix, 'files': []} for fix in fixes]}
+
+
+class LinkTests(unittest.TestCase):
+    def test_finds_links_to_a_bug_or_to_its_fix(self):
+        bugs = [
+            bug(1000, 'Same as #2000 and https://github.com/apache/airflow/pull/3100'),
+            bug(2000), bug(3000, fixes=[3100]),
+        ]
+        self.assertEqual(linked_pairs(bugs), {(1000, 2000), (1000, 3000)})
+
+    def test_counts_a_link_once_whichever_bug_has_it(self):
+        bugs = [bug(1000, 'see #2000'), bug(2000, 'see #1000')]
+        self.assertEqual(linked_pairs(bugs), {(1000, 2000)})
+
+    def test_ignores_self_links_unknown_numbers_and_short_numbers(self):
+        bugs = [bug(1000, 'fixed by #1100, like #9999, step #2, color &#2000;', fixes=[1100]), bug(2000), bug(2)]
+        self.assertEqual(linked_pairs(bugs), set())
+
+    def test_handles_an_empty_report(self):
+        self.assertEqual(linked_pairs([bug(1000, None), bug(2000)]), set())
 
 
 if __name__ == '__main__':
