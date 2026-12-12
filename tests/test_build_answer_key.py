@@ -1,6 +1,13 @@
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
-from scripts.build_answer_key import MAX_FIX_FILES, file_scores, is_source, linked_pairs, source_files
+from scripts.build_answer_key import MAX_FIX_FILES, answer_key, file_scores, is_source, linked_pairs, source_files
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/build_answer_key.py'
 
 
 class SourceFileTests(unittest.TestCase):
@@ -59,6 +66,60 @@ class LinkTests(unittest.TestCase):
 
     def test_handles_an_empty_report(self):
         self.assertEqual(linked_pairs([bug(1000, None), bug(2000)]), set())
+
+
+def dated(number, opened, closed, files, body=''):
+    return {'number': number, 'created_at': opened, 'closed_at': closed, 'body': body,
+            'fixes': [{'number': number + 1, 'files': files}]}
+
+
+BUGS = [
+    dated(1000, '2021-01-01', '2021-02-01', ['rare.py', 'tests/test_rare.py']),
+    dated(2000, '2022-01-01', '2022-02-01', ['rare.py']),
+    # Opened before 2000 was closed, so 2000 is not an answer for it.
+    dated(3000, '2022-01-15', '2022-03-01', ['rare.py'], body='Like #1000'),
+    dated(4000, '2023-01-01', '2023-02-01', ['other.py'], body='Maybe #1000?'),
+]
+
+
+class AnswerKeyTests(unittest.TestCase):
+    def setUp(self):
+        self.key = {entry['number']: entry for entry in answer_key(BUGS)}
+
+    def test_only_earlier_closed_bugs_are_answers(self):
+        self.assertEqual(self.key[1000]['related'], [])
+        self.assertEqual([item['number'] for item in self.key[2000]['related']], [1000])
+        self.assertEqual([item['number'] for item in self.key[3000]['related']], [1000])
+
+    def test_says_why_two_bugs_are_related(self):
+        self.assertEqual(self.key[3000]['related'][0],
+                         {'number': 1000, 'score': 0.333, 'shared_files': ['rare.py'], 'linked': True})
+
+    def test_a_link_counts_without_shared_files(self):
+        self.assertEqual(self.key[4000]['related'],
+                         [{'number': 1000, 'score': 0.0, 'shared_files': [], 'linked': True}])
+
+    def test_keeps_the_source_files_of_the_fix(self):
+        self.assertEqual(self.key[1000]['fix_files'], ['rare.py'])
+
+    def test_drops_pairs_with_a_low_score(self):
+        busy = [dated(n, f'2021-01-{n:02}', f'2021-01-{n:02}T01', ['busy.py']) for n in range(1, 12)]
+        self.assertTrue(all(not entry['related'] for entry in answer_key(busy)))
+
+    def test_a_score_on_the_limit_counts(self):
+        # Six files that 60 bugs changed: in floating point, 6 * 1/60 adds up to 0.0999...
+        files = [f'{name}.py' for name in 'abcdef']
+        bugs = [dated(n, f'{n:03}', f'{n:03}.5', files) for n in range(1, 61)]
+        self.assertEqual(answer_key(bugs)[-1]['related'][0]['score'], 0.1)
+
+    def test_saves_one_line_per_bug(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder) / 'bugs.jsonl', Path(folder) / 'key.jsonl'
+            source.write_text(''.join(json.dumps(bug) + '\n' for bug in BUGS))
+            result = subprocess.run([sys.executable, SCRIPT, '--input', source, '--output', target],
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual(len(target.read_text().splitlines()), len(BUGS))
+            self.assertIn('bugs with an earlier related bug: 3', result.stdout)
 
 
 if __name__ == '__main__':
