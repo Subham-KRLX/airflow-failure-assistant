@@ -3,7 +3,8 @@
 A tool that will take an Apache Airflow issue or error, find similar bugs that
 were already fixed, and predict which files need a fix.
 
-**Status:** early work. The data is collected, labeled and cleaned. Search comes next.
+**Status:** early work. The data is collected, labeled and cleaned, and the
+answer key and date split are built. Search comes next.
 
 ## Collect the data
 
@@ -60,6 +61,47 @@ This saves every bug to `data/processed/clean_bugs.jsonl`, with:
 - the Airflow version, if the report gives one
 - issue numbers removed from fixes, so they cannot give away the answer
 - the same path for a file before and after Airflow moved its code in 2024 and 2025
+
+## Build the answer key
+
+```bash
+python3 scripts/build_answer_key.py
+```
+
+This saves to `data/processed/answer_key.jsonl`, for each bug, the source files
+its fix changed and the earlier bugs that count as related. Two bugs are related
+if their fixes changed the same source files, or if one report links to the
+other bug or its fix.
+
+- Only code and config count: not tests, docs, changelogs or generated files.
+- Each shared file adds `1 / number of bugs that changed it`, so a file like
+  `taskinstance.py`, changed for over 100 bugs, counts for little. A pair needs
+  at least 0.1, for example one shared file that 10 or fewer bugs changed.
+- Fixes that change more than 20 source files are refactors and are skipped.
+- A bug only gets bugs closed before it was opened, because a search at the
+  time could not have found later ones.
+
+Sharing any file at all would make about 42,000 pairs. These rules keep about 4,800.
+
+## Split by date
+
+```bash
+python3 scripts/split_by_date.py
+```
+
+This saves to `data/processed/split.json` which set each bug belongs to, by the
+date it was opened: `train` before July 2025, `tune` from July to December 2025,
+and `test` from 2026. Tuning and testing both use bugs from after Airflow 3.
+
+## Check the answer key by hand
+
+```bash
+python3 scripts/sample_review.py
+```
+
+This picks 50 test bugs and writes `data/review/answer_key_check.md`, with up to
+three related bugs for each and the reason they matched. Tick the ones that
+really are related, to measure how often the rules are right.
 
 ## Run the tests
 
