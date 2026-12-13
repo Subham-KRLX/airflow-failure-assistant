@@ -3,8 +3,8 @@
 A tool that will take an Apache Airflow issue or error, find similar bugs that
 were already fixed, and predict which files need a fix.
 
-**Status:** early work. The data is collected, labeled and cleaned, and the
-answer key and date split are built. Search comes next.
+**Status:** early work. The data, answer key and date split are built, and a
+BM25 keyword search is measured as the baseline. Embedding search comes next.
 
 ## Collect the data
 
@@ -120,6 +120,33 @@ So the answer key is noisy: a shared file alone often links bugs that have
 little to do with each other. Recall@5 below is measured against this key, so
 it is best used to compare methods, not as an exact number. File hits use the
 files each fix really changed, so they do not depend on the key.
+
+## Measure a search method
+
+```bash
+python3 scripts/evaluate.py --method bm25 --part test
+```
+
+Each bug in the chosen part searches only bugs closed before it was opened, as
+a search at that time would have. The search sees past reports with their fix
+titles and descriptions. Two scores are printed with a 95% bootstrap range:
+
+- **Recall@5:** the share of a bug's related bugs found in the top 5 results.
+- **File hit@10:** how often a file the fix really changed is among the 10 files
+  most changed by the fixes of the top 5 results. Fixes with more than 20 source
+  files are left out, as in the answer key.
+
+Choices are made on `tune`, and `test` is run once at the end of each step.
+Results on `test` (2026 bugs):
+
+| Method | Recall@5 | File hit@10 |
+|---|---|---|
+| Newest bugs (ignores the text) | 0.011 (0.004 to 0.019) | 0.022 (0.011 to 0.034) |
+| BM25 keyword search | 0.201 (0.174 to 0.231) | 0.406 (0.367 to 0.445) |
+
+Splitting code names such as `KubernetesPodOperator` into words was tried on
+`tune` and changed the scores by less than their ranges (Recall@5 0.167 to
+0.170), so BM25 keeps whole words.
 
 ## Run the tests
 
