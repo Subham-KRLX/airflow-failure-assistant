@@ -101,7 +101,25 @@ python3 scripts/sample_review.py
 
 This picks 50 test bugs and writes `data/review/answer_key_check.md`, with up to
 three related bugs for each and the reason they matched. Tick the ones that
-really are related, to measure how often the rules are right.
+really are related, then count them:
+
+```bash
+python3 scripts/count_review.py
+```
+
+The first check, judged from titles and shared files, found 46 of the 118
+related bugs right (39%):
+
+| Why they matched | Right |
+|---|---|
+| One report links to the other | 4 of 4 |
+| Shared files, score 0.3 or more | 17 of 34 |
+| Shared files, score below 0.3 | 25 of 80 |
+
+So the answer key is noisy: a shared file alone often links bugs that have
+little to do with each other. Recall@5 below is measured against this key, so
+it is best used to compare methods, not as an exact number. File hits use the
+files each fix really changed, so they do not depend on the key.
 
 ## Run the tests
 
