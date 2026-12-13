@@ -32,7 +32,17 @@ MAX_FIX_FILES = 20  # the answer key skips bigger fixes too
 ROUNDS = 1000
 SEED = 7
 
-METHODS = {'bm25': BM25}
+class Newest:
+    """Ignore the text and return the newest bugs: the floor any search must beat."""
+
+    def __init__(self, documents):
+        self.numbers = sorted(documents, reverse=True)
+
+    def search(self, text):
+        return self.numbers
+
+
+METHODS = {'bm25': BM25, 'newest': Newest}
 
 
 def query_text(bug):

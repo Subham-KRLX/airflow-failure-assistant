@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.evaluate import confidence_range, evaluate, file_hit, predict_files, recall
+from scripts.evaluate import Newest, confidence_range, evaluate, file_hit, predict_files, recall
 
 
 def bug(created, closed):
@@ -53,6 +53,10 @@ class EvaluateTests(unittest.TestCase):
         recalls, hits = evaluate(lambda text: [], self.bugs, self.key, [2])
         self.assertEqual(recalls, [])
         self.assertEqual(hits, [0.0])
+
+    def test_newest_baseline_ignores_the_text(self):
+        newest = Newest({1: 'a', 3: 'b', 2: 'c'})
+        self.assertEqual(newest.search('anything'), [3, 2, 1])
 
     def test_skips_file_hit_for_huge_fixes(self):
         self.key[3]['fix_files'] = [f'{n}.py' for n in range(21)]
