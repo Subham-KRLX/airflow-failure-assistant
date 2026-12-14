@@ -1,6 +1,7 @@
 """Measure how well a search method finds related bugs and the files to fix.
 
 Usage: python3 scripts/evaluate.py --method bm25 --part test
+       .venv/bin/python scripts/evaluate.py --method mix --part test
 
 For each bug in the chosen part of the date split, the method searches all
 bugs closed before it was opened. Two scores are printed, each with a 95%
@@ -16,6 +17,7 @@ import json
 import random
 import sys
 from collections import Counter
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +44,17 @@ class Newest:
         return self.numbers
 
 
-METHODS = {'bm25': BM25, 'newest': Newest}
+METHODS = ('bm25', 'embed', 'mix', 'newest')
+
+
+def make_method(name, model):
+    """Return the class for name; embed and mix use the given model."""
+    if name in ('embed', 'mix'):
+        # Imported here so BM25 runs without the embedding libraries.
+        from scripts.embed import Embeddings
+        from scripts.mix import Mix
+        return partial({'embed': Embeddings, 'mix': Mix}[name], model=model)
+    return {'bm25': BM25, 'newest': Newest}[name]
 
 
 def query_text(bug):
@@ -107,7 +119,9 @@ def report(name, values):
 
 def main():
     parser = argparse.ArgumentParser(description='Measure a search method on the date split.')
-    parser.add_argument('--method', choices=sorted(METHODS), default='bm25')
+    parser.add_argument('--method', choices=METHODS, default='bm25')
+    parser.add_argument('--model', default='sentence-transformers/all-MiniLM-L6-v2',
+                        help='embedding model for embed and mix')
     parser.add_argument('--part', choices=('tune', 'test'), default='tune')
     parser.add_argument('--bugs', type=Path, default=BUGS)
     parser.add_argument('--key', type=Path, default=KEY)
@@ -124,10 +138,11 @@ def main():
         key = {entry['number']: entry for entry in map(json.loads, file)}
     split = json.loads(args.split.read_text())
 
-    search = METHODS[args.method]({n: document_text(bug) for n, bug in bugs.items()}).search
+    search = make_method(args.method, args.model)({n: document_text(bug) for n, bug in bugs.items()}).search
     numbers = sorted(n for n in bugs if split[str(n)] == args.part)
     recalls, hits = evaluate(search, bugs, key, numbers)
-    print(f'{args.method} on {args.part}')
+    model = f' ({args.model})' if args.method in ('embed', 'mix') else ''
+    print(f'{args.method}{model} on {args.part}')
     print(report(f'Recall@{TOP_BUGS}', recalls))
     print(report(f'File hit@{TOP_FILES}', hits))
 

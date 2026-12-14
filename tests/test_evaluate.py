@@ -1,6 +1,7 @@
 import unittest
 
-from scripts.evaluate import Newest, confidence_range, evaluate, file_hit, predict_files, recall
+from scripts.bm25 import BM25
+from scripts.evaluate import Newest, confidence_range, evaluate, file_hit, make_method, predict_files, recall
 
 
 def bug(created, closed):
@@ -57,6 +58,10 @@ class EvaluateTests(unittest.TestCase):
     def test_newest_baseline_ignores_the_text(self):
         newest = Newest({1: 'a', 3: 'b', 2: 'c'})
         self.assertEqual(newest.search('anything'), [3, 2, 1])
+
+    def test_only_embedding_methods_get_the_model(self):
+        self.assertIs(make_method('bm25', 'org/model'), BM25)
+        self.assertEqual(make_method('mix', 'org/model').keywords, {'model': 'org/model'})
 
     def test_skips_file_hit_for_huge_fixes(self):
         self.key[3]['fix_files'] = [f'{n}.py' for n in range(21)]
