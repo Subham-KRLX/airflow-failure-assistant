@@ -26,10 +26,25 @@ def load_model(name):
     return encode
 
 
+def model_version(model):
+    """Return a short hash of a local model's weights, or '' for a hub model.
+
+    A fine-tuned model saved again to the same folder gets new weights, so its
+    old cached vectors must not be reused.
+    """
+    weights = sorted(Path(model).glob('*.safetensors')) if Path(model).is_dir() else []
+    digest = hashlib.sha256()
+    for path in weights:
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:8] if weights else ''
+
+
 def cached_vectors(texts, model, encode, cache_dir):
-    """Encode texts once and reuse the vectors while the texts stay the same."""
+    """Encode texts once and reuse the vectors while the texts and model stay the same."""
     digest = hashlib.sha256('\0'.join(texts).encode()).hexdigest()[:16]
-    path = cache_dir / f"{model.replace('/', '_')}-{digest}.npy"
+    name = model.strip('/').replace('/', '_')
+    version = model_version(model)
+    path = cache_dir / f"{name}{'-' + version if version else ''}-{digest}.npy"
     if path.exists():
         return np.load(path)
     vectors = encode(texts)

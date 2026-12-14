@@ -50,6 +50,23 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         np.testing.assert_array_equal(first, second)
 
+    def test_encodes_again_when_a_local_model_changes(self):
+        calls = []
+
+        def counting_encode(texts):
+            calls.append(texts)
+            return fake_encode(texts)
+
+        with tempfile.TemporaryDirectory() as folder:
+            model, cache = Path(folder) / 'model', Path(folder) / 'cache'
+            model.mkdir()
+            (model / 'model.safetensors').write_bytes(b'old weights')
+            cached_vectors(['ui'], str(model), counting_encode, cache)
+            cached_vectors(['ui'], str(model), counting_encode, cache)
+            (model / 'model.safetensors').write_bytes(b'new weights')
+            cached_vectors(['ui'], str(model), counting_encode, cache)
+        self.assertEqual(len(calls), 2)
+
 
 if __name__ == '__main__':
     unittest.main()
