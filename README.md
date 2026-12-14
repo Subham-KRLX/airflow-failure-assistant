@@ -3,12 +3,22 @@
 A tool that will take an Apache Airflow issue or error, find similar bugs that
 were already fixed, and predict which files need a fix.
 
-**Status:** early work. The data, answer key and date split are built, and a
-BM25 keyword search is measured as the baseline. Embedding search comes next.
+**Status:** early work. The data, answer key and date split are built. BM25
+keyword search, embedding search and a mix of both are measured.
+
+## Set up
+
+The data scripts and BM25 need only Python 3.11+. Embedding search needs a few
+libraries:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
 
 ## Collect the data
 
-Needs Python 3.11+ and either `GITHUB_TOKEN` or a logged-in GitHub CLI.
+Needs either `GITHUB_TOKEN` or a logged-in GitHub CLI.
 
 ```bash
 python3 scripts/collect_issues.py --limit 500
@@ -143,13 +153,46 @@ Results on `test` (2026 bugs):
 |---|---|---|
 | Newest bugs (ignores the text) | 0.011 (0.004 to 0.019) | 0.022 (0.011 to 0.034) |
 | BM25 keyword search | 0.201 (0.174 to 0.231) | 0.406 (0.367 to 0.445) |
+| Embedding search | 0.237 (0.207 to 0.267) | 0.421 (0.382 to 0.459) |
+| BM25 and embeddings mixed | 0.269 (0.237 to 0.304) | 0.482 (0.444 to 0.524) |
 
 Splitting code names such as `KubernetesPodOperator` into words was tried on
 `tune` and changed the scores by less than their ranges (Recall@5 0.167 to
 0.170), so BM25 keeps whole words.
 
+## Embedding search
+
+```bash
+.venv/bin/python scripts/evaluate.py --method embed --part test
+.venv/bin/python scripts/evaluate.py --method mix --part test
+```
+
+`embed` turns every bug into a vector with a small pretrained model and ranks
+past bugs by cosine similarity, so a report can find a bug that describes the
+same problem in other words. The vectors of past bugs are saved in
+`data/cache/`, so only the first run encodes them. The model reads only the
+start of a long report (256 word pieces).
+
+`mix` combines the BM25 and embedding rankings with reciprocal rank fusion:
+each bug gets `1 / (60 + rank)` from each list, so bugs near the top of both
+lists come first. BM25 is good at exact names such as an operator or error
+class, and embeddings at the same problem in other words.
+
+Two small models were compared on `tune`:
+
+| Model | Method | Recall@5 | File hit@10 |
+|---|---|---|---|
+| (none) | BM25 | 0.167 (0.129 to 0.207) | 0.317 (0.275 to 0.363) |
+| bge-small-en-v1.5 | embed | 0.216 (0.172 to 0.261) | 0.350 (0.306 to 0.398) |
+| bge-small-en-v1.5 | mix | 0.207 (0.166 to 0.250) | 0.350 (0.303 to 0.396) |
+| all-MiniLM-L6-v2 | embed | 0.203 (0.164 to 0.246) | 0.347 (0.301 to 0.396) |
+| all-MiniLM-L6-v2 | mix | 0.233 (0.195 to 0.276) | 0.391 (0.345 to 0.435) |
+
+The MiniLM mix scored best, so it is the default and the one run on `test`.
+The ranges of the top rows overlap, so the gap between the two models is small.
+
 ## Run the tests
 
 ```bash
-python3 -m unittest discover -s tests -t .
+.venv/bin/python -m unittest discover -s tests -t .
 ```
