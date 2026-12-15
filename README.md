@@ -4,8 +4,10 @@ Paste an Apache Airflow bug report or error, and get similar bugs that were
 already fixed, plus the files their fixes changed, which are likely the files
 to fix now.
 
-**Status:** work in progress. Search, a fine-tuned embedding model and a demo
-page that runs in the browser are built and measured. Next: put the demo online.
+**Live demo:** https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant
+
+**Status:** work in progress. Search, a fine-tuned embedding model and the demo
+are built. Next: measure the demo's confidence levels on the test bugs.
 
 ## Results
 
