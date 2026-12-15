@@ -110,6 +110,29 @@ def merge_files(named, predicted):
     return named + [path for path in predicted if path not in named]
 
 
+def confidence(named, found, fix_files):
+    """How sure a file suggestion is: (the report names files, top file votes).
+
+    Files named in a traceback are strong clues. Otherwise, the more of the top
+    bugs whose fixes changed the same file, the more they agree.
+    """
+    votes = Counter(path for number in found for path in fix_files.get(number, []))
+    return (bool(named), max(votes.values(), default=0))
+
+
+def accuracy_by_coverage(scored, shares=(0.25, 0.5, 0.75, 1.0)):
+    """Return (share answered, accuracy) when only the most confident bugs are answered.
+
+    scored holds (confidence, hit) pairs; ties keep their order.
+    """
+    ranked = [hit for _, hit in sorted(scored, key=lambda item: item[0], reverse=True)]
+    result = []
+    for share in shares:
+        answered = ranked[:max(1, round(len(ranked) * share))]
+        result.append((share, sum(answered) / len(answered)))
+    return result
+
+
 def file_hit(predicted, true_files):
     return float(bool(set(predicted[:TOP_FILES]) & set(true_files)))
 
@@ -124,7 +147,7 @@ def confidence_range(values, rounds=ROUNDS, seed=SEED):
 def evaluate(search, bugs, key, numbers, use_report_files=False):
     """Return the per-bug recall and file hit values for the bugs in numbers."""
     fix_files = {n: entry['fix_files'] for n, entry in key.items() if len(entry['fix_files']) <= MAX_FIX_FILES}
-    recalls, hits = [], []
+    recalls, hits, scored = [], [], []
     for number in numbers:
         opened = bugs[number]['created_at']
         found = [n for n in search(query_text(bugs[number])) if bugs[n]['closed_at'] < opened][:TOP_BUGS]
@@ -132,11 +155,10 @@ def evaluate(search, bugs, key, numbers, use_report_files=False):
         if related:
             recalls.append(recall(found, related))
         if fix_files.get(number):
-            predicted = predict_files(found, fix_files)
-            if use_report_files:
-                predicted = merge_files(report_files(query_text(bugs[number])), predicted)
-            hits.append(file_hit(predicted, fix_files[number]))
-    return recalls, hits
+            named = report_files(query_text(bugs[number])) if use_report_files else []
+            hits.append(file_hit(merge_files(named, predict_files(found, fix_files)), fix_files[number]))
+            scored.append((confidence(named, found, fix_files), hits[-1]))
+    return recalls, hits, scored
 
 
 def report(name, values):
@@ -170,12 +192,14 @@ def main():
 
     search = make_method(args.method, args.model)({n: document_text(bug) for n, bug in bugs.items()}).search
     numbers = sorted(n for n in bugs if split[str(n)] == args.part)
-    recalls, hits = evaluate(search, bugs, key, numbers, args.report_files)
+    recalls, hits, scored = evaluate(search, bugs, key, numbers, args.report_files)
     model = f' ({args.model})' if args.method in ('embed', 'mix') else ''
     files = ', report files first' if args.report_files else ''
     print(f'{args.method}{model} on {args.part}{files}')
     print(report(f'Recall@{TOP_BUGS}', recalls))
     print(report(f'File hit@{TOP_FILES}', hits))
+    for share, accuracy in accuracy_by_coverage(scored):
+        print(f'answering the {share:.0%} most confident bugs: File hit@{TOP_FILES} {accuracy:.3f}')
 
 
 if __name__ == '__main__':
