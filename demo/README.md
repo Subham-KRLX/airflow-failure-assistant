@@ -16,6 +16,3 @@ plus the files to check first.
 - It runs fully in the browser, so pasted text is not sent anywhere.
 - On 651 bugs from 2026, a file the real fix changed was among the 10 suggested
   files 56% of the time, so treat the answer as a place to start.
-
-Code, method and test results:
-https://github.com/Subham-KRLX/airflow-failure-assistant

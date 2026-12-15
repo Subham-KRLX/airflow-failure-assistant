@@ -2,11 +2,11 @@ import { env, pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 import { cleanReport, normalize } from './clean.js';
 import { search } from './search.js';
 
-// The rates come from scripts/confidence_levels.py on the tune bugs.
+// The rates come from scripts/confidence_levels.py on the test bugs.
 const VERDICTS = {
-  good: ['Good match.', 'For past bugs like this, a right file was in the list 64% of the time.'],
-  possible: ['Possible match.', 'For past bugs like this, a right file was in the list 43% of the time.'],
-  unsure: ['Not sure.', 'Nothing very close was found. For past bugs like this, a right file was in the list only 21% of the time.'],
+  good: ['Good match.', 'For test bugs like this, a right file was in the list 73% of the time.'],
+  possible: ['Possible match.', 'For test bugs like this, a right file was in the list 42% of the time.'],
+  unsure: ['Not sure.', 'Nothing very close was found. For test bugs like this, a right file was in the list only 29% of the time.'],
   none: ['No match.', 'This does not look like any past Airflow bug. Try pasting the full error.'],
 };
 

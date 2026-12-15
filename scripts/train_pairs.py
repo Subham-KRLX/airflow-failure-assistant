@@ -2,7 +2,7 @@
 
 Each pair is a bug and an earlier bug the answer key calls related. Only bugs
 in the train part of the date split are used, so tuning and testing stay
-unseen. The hand check found shared-file pairs often wrong, so min_score can
+unseen. A check of 118 pairs found shared-file pairs often wrong, so min_score can
 keep only the stronger ones; pairs where one report links the other are always
 kept.
 """
