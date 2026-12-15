@@ -93,7 +93,8 @@ def main():
     model.train()
 
     def encode(texts):
-        features = {name: value.to(model.device) for name, value in model.tokenize(texts).items()}
+        features = {name: value.to(model.device) if torch.is_tensor(value) else value
+                    for name, value in model.preprocess(texts).items()}
         return F.normalize(model(features)['sentence_embedding'], dim=-1)
 
     train(encode, list(model.parameters()), pairs,
