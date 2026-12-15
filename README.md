@@ -39,9 +39,18 @@ When it answers only the 25% of test bugs it is most sure about, a right file
 is in its top 10 for 0.798 of them (0.559 for all bugs). See
 [answering only when sure](docs/experiments.md#answering-only-when-sure).
 
+The demo shows one of these levels with every answer. Their limits were picked
+on 2025 bugs, then measured once on the test bugs:
+
+| Level | File hit@10 | Share of test bugs |
+|---|---|---|
+| Good match | 0.729 (0.681 to 0.777) | 51% |
+| Possible match | 0.421 (0.360 to 0.487) | 35% |
+| Not sure | 0.286 (0.198 to 0.374) | 14% |
+
 The fine-tuned model was picked by its score on separate bugs, from July to
-December 2025. The related-bug answer key is noisy (a hand
-check found 39% of its pairs right), so Recall@5 is best used to compare
+December 2025. The related-bug answer key is noisy (a
+check of 118 pairs by title and shared files found 39% right), so Recall@5 is best used to compare
 methods. File hits use the real fixes and do not depend on it.
 
 ## How it works
@@ -69,9 +78,7 @@ Details: [method](docs/method.md) and [all experiments](docs/experiments.md).
 - It knows only Airflow bugs fixed by a merged pull request, up to 8 December
   2026. It does not update by itself.
 - The model reads only about the first 200 words of a report.
-- The percentages shown in the demo come from the bugs used to choose its
-  confidence levels, so they may be a little high. They are not measured on the
-  test bugs yet.
+- "Good match" is not a promise: about 1 in 4 of those answers had no right file.
 
 ## Run it
 

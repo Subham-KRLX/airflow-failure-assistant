@@ -85,8 +85,37 @@ an 8 GB Mac). Results on `tune`:
 The fine-tuned model alone scored best on `tune`, so it is the new choice. On
 `test` it raised Recall@5 from 0.237 to 0.301 over the pretrained model. The
 ranges still touch, so more tune bugs or runs would be needed to be sure of
-the size of the gain. Other settings (more epochs, only the stronger pairs)
-are not tried yet.
+the size of the gain.
+
+## Stronger pairs and longer training
+
+Only 39% of the checked related pairs were right, but half of those with a
+shared-file score of 0.3 or more. So training on only those pairs was tried,
+and training for longer. Each setting was trained with three seeds (7, 8 and
+9), because one run can win by luck:
+
+```bash
+.venv/bin/python scripts/fine_tune.py --out data/models/strong-7 --batch-size 16 --min-score 0.3 --seed 7
+.venv/bin/python scripts/compare_models.py --current data/models/all-7 data/models/all-8 data/models/all-9 \
+    --new data/models/strong-7 data/models/strong-8 data/models/strong-9
+```
+
+Mean of the three runs on `tune`, with files named in the report first. The
+gain is against the current settings, compared bug by bug:
+
+| Training pairs | Epochs | Recall@5 | File hit@10 | Gain in File hit@10 |
+|---|---|---|---|---|
+| **All 2,186 (current)** | 1 | 0.259 | 0.465 | |
+| All 2,186 | 3 | 0.267 | 0.468 | +0.004 (-0.015 to +0.025) |
+| 430 stronger | 1 | 0.235 | 0.434 | -0.030 (-0.055 to -0.008) |
+| 430 stronger | 3 | 0.244 | 0.438 | -0.026 (-0.049 to -0.005) |
+
+The rule, set before the runs, was to switch only if the whole range of the
+gain is above zero. None of them is, so the model stays the same. The stronger
+pairs are cleaner but there are five times fewer of them, and that cost more
+than it helped. The three runs of the current settings alone gave File hit@10
+from 0.454 to 0.472, so differences of that size between single runs mean
+little. These models were not run on `test`.
 
 ## Files named in the report
 
@@ -130,22 +159,22 @@ equal confidence (they keep date order now).
 ## Confidence levels in the demo
 
 ```bash
-.venv/bin/python scripts/confidence_levels.py --model data/models/minilm-airflow --part tune
+.venv/bin/python scripts/confidence_levels.py --model data/models/minilm-airflow --part test
 ```
 
 How similar the best past bug is turned out to be a good sign of a right
 answer, so the demo uses it to say how far to trust each answer. The limits
-were picked on `tune`:
+were picked on `tune` and then measured once on `test`:
 
-| Level | Rule | File hit@10 on `tune` | Bugs |
-|---|---|---|---|
-| Good match | the report names Airflow files, or similarity is at least 0.8 | 0.644 (0.569 to 0.713) | 37% |
-| Possible match | similarity is at least 0.7 | 0.434 (0.362 to 0.510) | 45% |
-| Not sure | similarity is at least 0.4 | 0.211 (0.118 to 0.303) | 18% |
-| No match | anything lower | no bugs | 0% |
+| Level | Rule | File hit@10 on `tune` | On `test` | Share of `test` |
+|---|---|---|---|---|
+| Good match | the report names Airflow files, or similarity is at least 0.8 | 0.644 (0.569 to 0.713) | 0.729 (0.681 to 0.777) | 51% |
+| Possible match | similarity is at least 0.7 | 0.434 (0.362 to 0.510) | 0.421 (0.360 to 0.487) | 35% |
+| Not sure | similarity is at least 0.4 | 0.211 (0.118 to 0.303) | 0.286 (0.198 to 0.374) | 14% |
+| No match | anything lower | no bugs | no bugs | 0% |
 
-These numbers may be a little too good, because the same bugs were used to
-pick the limits. The levels are not measured on `test` yet.
+The levels keep their order on `test`, and the ranges do not overlap between
+"good" and "possible". Those of "possible" and "not sure" overlap slightly.
 
 ## The model in the browser
 

@@ -90,7 +90,7 @@ This saves to `data/processed/split.json` which set each bug belongs to, by the
 date it was opened: `train` before July 2025, `tune` from July to December 2025,
 and `test` from 2026. Tuning and testing both use bugs from after Airflow 3.
 
-## Check the answer key by hand
+## Check the answer key
 
 ```bash
 python3 scripts/sample_review.py
