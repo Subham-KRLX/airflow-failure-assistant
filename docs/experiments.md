@@ -15,6 +15,7 @@ for how the scores are computed.
 | BM25 and embeddings mixed | 0.269 (0.237 to 0.304) | 0.482 (0.444 to 0.524) |
 | Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.482 (0.444 to 0.519) |
 | Fine-tuned embeddings mixed with BM25 | 0.297 (0.265 to 0.333) | 0.498 (0.458 to 0.535) |
+| Fine-tuned embeddings, files named in the report first | 0.301 (0.265 to 0.335) | 0.559 (0.521 to 0.596) |
 
 ## BM25
 
@@ -86,3 +87,23 @@ The fine-tuned model alone scored best on `tune`, so it is the new choice. On
 ranges still touch, so more tune bugs or runs would be needed to be sure of
 the size of the gain. Other settings (more epochs, only the stronger pairs)
 are not tried yet.
+
+## Files named in the report
+
+```bash
+.venv/bin/python scripts/evaluate.py --method embed --model data/models/minilm-airflow --part test --report-files
+```
+
+Many reports paste a traceback that names Airflow files. With
+`--report-files`, up to 5 of them (the last one named first, as in a Python
+traceback that is where the error was raised) go before the files guessed from
+past fixes. Only file suggestions change, so Recall@5 stays the same.
+
+| On | File hit@10 without | With |
+|---|---|---|
+| `tune` | 0.407 (0.363 to 0.454) | 0.472 (0.428 to 0.521) |
+| `test` | 0.482 (0.444 to 0.519) | 0.559 (0.521 to 0.596) |
+
+On `test` the two ranges do not overlap. Not tried yet: a different number of
+named files, or skipping files that almost every traceback passes through,
+such as `airflow/utils/session.py`.

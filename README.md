@@ -18,7 +18,8 @@ are 95% confidence ranges.
 |---|---|---|
 | BM25 keyword search | 0.201 (0.174 to 0.231) | 0.406 (0.367 to 0.445) |
 | Pretrained embeddings (all-MiniLM-L6-v2) | 0.237 (0.207 to 0.267) | 0.421 (0.382 to 0.459) |
-| **Fine-tuned embeddings** | **0.301** (0.265 to 0.335) | **0.482** (0.444 to 0.519) |
+| Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.482 (0.444 to 0.519) |
+| **Fine-tuned embeddings + files named in the error** | **0.301** (0.265 to 0.335) | **0.559** (0.521 to 0.596) |
 
 - **Recall@5:** share of a bug's related past bugs found in the top 5 results.
 - **File hit@10:** how often a file the real fix changed is among the 10 files
@@ -39,6 +40,8 @@ methods. File hits use the real fixes and do not depend on it.
 3. **Search:** BM25, embeddings, and a mix of both with reciprocal rank fusion.
 4. **Fine-tuning:** all-MiniLM-L6-v2 trained further in PyTorch on 2,186 pairs of
    related train bugs, with in-batch negatives.
+5. **Files named in the error:** Airflow files a traceback names (the last one
+   first, up to 5) are suggested before the files guessed from past fixes.
 
 Details: [method](docs/method.md) and [all experiments](docs/experiments.md).
 
