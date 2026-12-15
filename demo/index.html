@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airflow Failure Assistant</title>
+<meta name="description" content="Paste an Apache Airflow error and find similar bugs that were already fixed, and the files to check first.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Airflow Failure Assistant</h1>
+  <p>Paste an Apache Airflow error or bug report. You get similar bugs that were already fixed, and the files to check first.</p>
+</header>
+
+<main>
+  <form id="form">
+    <label for="report">Error or bug report</label>
+    <textarea id="report" rows="11" spellcheck="false" placeholder="Traceback (most recent call last): ..."></textarea>
+    <div class="actions">
+      <button type="submit" id="submit" disabled>Find similar bugs</button>
+      <p id="status" role="status">Loading the model…</p>
+    </div>
+  </form>
+
+  <section class="examples" aria-labelledby="examples-title">
+    <h2 id="examples-title">Or try a real bug from 2026</h2>
+    <div id="examples"></div>
+  </section>
+
+  <section id="results" aria-live="polite" hidden>
+    <p id="verdict"></p>
+    <p id="example-note" hidden></p>
+    <div id="lists" class="columns">
+      <section>
+        <h2>Files to check first</h2>
+        <ol id="files"></ol>
+        <p id="no-files" hidden>The closest bugs have no usable fix files.</p>
+      </section>
+      <section>
+        <h2>Similar fixed bugs</h2>
+        <ol id="bugs"></ol>
+      </section>
+    </div>
+    <section id="truth" hidden>
+      <h2>What the real fix changed</h2>
+      <ul id="truth-files"></ul>
+    </section>
+  </section>
+</main>
+
+<footer>
+  <p>Your text stays in your browser. The search runs on your device with a fine-tuned MiniLM model.</p>
+  <p>It searches <span id="count">past</span> Airflow bugs fixed by a merged pull request<span id="updated"></span>. It compares meaning using about the first 200 words, so put the error near the top. It can be wrong.</p>
+  <p><a href="https://github.com/Subham-KRLX/airflow-failure-assistant">Code and test results</a></p>
+</footer>
+</body>
+</html>
