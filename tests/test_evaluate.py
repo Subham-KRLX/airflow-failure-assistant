@@ -1,7 +1,8 @@
 import unittest
 
 from scripts.bm25 import BM25
-from scripts.evaluate import Newest, confidence_range, evaluate, file_hit, make_method, predict_files, recall
+from scripts.evaluate import (Newest, confidence_range, evaluate, file_hit, make_method, merge_files,
+                              predict_files, recall, report_files)
 
 
 def bug(created, closed):
@@ -67,6 +68,22 @@ class EvaluateTests(unittest.TestCase):
         self.key[3]['fix_files'] = [f'{n}.py' for n in range(21)]
         _, hits = evaluate(lambda text: [1], self.bugs, self.key, [3])
         self.assertEqual(hits, [])
+
+
+class ReportFilesTests(unittest.TestCase):
+    def test_last_named_file_comes_first(self):
+        text = 'File "airflow/models/dag.py", line 1\nFile "airflow/providers/amazon/aws/hooks/s3.py", line 2'
+        self.assertEqual(report_files(text), ['airflow/providers/amazon/aws/hooks/s3.py', 'airflow/models/dag.py'])
+
+    def test_each_file_once_and_at_most_five(self):
+        text = ' '.join(f'airflow/f{n}.py airflow/f{n}.py' for n in range(8))
+        self.assertEqual(report_files(text), [f'airflow/f{n}.py' for n in range(7, 2, -1)])
+
+    def test_ignores_other_paths(self):
+        self.assertEqual(report_files('see /usr/lib/python3/json.py and myairflow/x.py'), [])
+
+    def test_named_files_go_before_guessed_ones(self):
+        self.assertEqual(merge_files(['b.py'], ['a.py', 'b.py', 'c.py']), ['b.py', 'a.py', 'c.py'])
 
 
 if __name__ == '__main__':

@@ -15,6 +15,7 @@ confidence range:
 import argparse
 import json
 import random
+import re
 import sys
 from collections import Counter
 from functools import partial
@@ -31,6 +32,7 @@ SPLIT = ROOT / 'data/processed/split.json'
 TOP_BUGS = 5
 TOP_FILES = 10
 MAX_FIX_FILES = 20  # the answer key skips bigger fixes too
+MAX_REPORT_FILES = 5  # files named in the report that go before the guessed ones
 ROUNDS = 1000
 SEED = 7
 
@@ -85,6 +87,29 @@ def predict_files(found, fix_files):
     return sorted(counts, key=lambda path: (-counts[path], first_seen[path]))
 
 
+# An Airflow source path inside a traceback or link, after clean_text.py
+# removed the part that depends on the machine.
+REPORT_PATH = re.compile(r'(?<![\w-])((?:airflow|providers|task-sdk)/[\w/.-]+?\.py)\b')
+
+
+def report_files(text):
+    """Return Airflow files the report names, the last one named first.
+
+    In a Python traceback the last file is where the error was raised, so it
+    is the best guess.
+    """
+    found = []
+    for path in reversed(REPORT_PATH.findall(text)):
+        if path not in found:
+            found.append(path)
+    return found[:MAX_REPORT_FILES]
+
+
+def merge_files(named, predicted):
+    """Put files the report names first, then the ones guessed from past fixes."""
+    return named + [path for path in predicted if path not in named]
+
+
 def file_hit(predicted, true_files):
     return float(bool(set(predicted[:TOP_FILES]) & set(true_files)))
 
@@ -96,7 +121,7 @@ def confidence_range(values, rounds=ROUNDS, seed=SEED):
     return means[int(rounds * 0.025)], means[int(rounds * 0.975) - 1]
 
 
-def evaluate(search, bugs, key, numbers):
+def evaluate(search, bugs, key, numbers, use_report_files=False):
     """Return the per-bug recall and file hit values for the bugs in numbers."""
     fix_files = {n: entry['fix_files'] for n, entry in key.items() if len(entry['fix_files']) <= MAX_FIX_FILES}
     recalls, hits = [], []
@@ -107,7 +132,10 @@ def evaluate(search, bugs, key, numbers):
         if related:
             recalls.append(recall(found, related))
         if fix_files.get(number):
-            hits.append(file_hit(predict_files(found, fix_files), fix_files[number]))
+            predicted = predict_files(found, fix_files)
+            if use_report_files:
+                predicted = merge_files(report_files(query_text(bugs[number])), predicted)
+            hits.append(file_hit(predicted, fix_files[number]))
     return recalls, hits
 
 
@@ -123,6 +151,8 @@ def main():
     parser.add_argument('--model', default='sentence-transformers/all-MiniLM-L6-v2',
                         help='embedding model for embed and mix')
     parser.add_argument('--part', choices=('tune', 'test'), default='tune')
+    parser.add_argument('--report-files', action='store_true',
+                        help='suggest files named in the report first')
     parser.add_argument('--bugs', type=Path, default=BUGS)
     parser.add_argument('--key', type=Path, default=KEY)
     parser.add_argument('--split', type=Path, default=SPLIT)
@@ -140,9 +170,10 @@ def main():
 
     search = make_method(args.method, args.model)({n: document_text(bug) for n, bug in bugs.items()}).search
     numbers = sorted(n for n in bugs if split[str(n)] == args.part)
-    recalls, hits = evaluate(search, bugs, key, numbers)
+    recalls, hits = evaluate(search, bugs, key, numbers, args.report_files)
     model = f' ({args.model})' if args.method in ('embed', 'mix') else ''
-    print(f'{args.method}{model} on {args.part}')
+    files = ', report files first' if args.report_files else ''
+    print(f'{args.method}{model} on {args.part}{files}')
     print(report(f'Recall@{TOP_BUGS}', recalls))
     print(report(f'File hit@{TOP_FILES}', hits))
 
