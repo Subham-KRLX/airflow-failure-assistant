@@ -1,19 +1,27 @@
 # Airflow Failure Assistant
 
 Paste an Apache Airflow bug report or error, and get similar bugs that were
-already fixed, plus the files their fixes changed, which are likely the files
-to fix now.
+already fixed, plus the files to check first.
 
-**Live demo:** https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant
+**[Try the live demo](https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant)**.
+It runs in your browser, so the text you paste is not sent anywhere. The first
+visit downloads about 26 MB.
 
-**Status:** work in progress. Search, a fine-tuned embedding model and the demo
-are built. Next: measure the demo's confidence levels on the test bugs.
+[![The demo showing files to check and similar fixed bugs for a Kubernetes bug](docs/demo.jpg)](https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant)
+
+## Why
+
+Airflow has thousands of closed bugs, and a new error often looks like one that
+was already fixed. Finding it by hand is slow, because two people rarely
+describe the same problem in the same words. This project searches by meaning
+and points to the code that past fixes changed.
 
 ## Results
 
-Measured on 684 Airflow bugs opened in 2026. Each bug searches only bugs that
-were closed before it was opened, as a real search would. Numbers in brackets
-are 95% confidence ranges.
+Measured on Airflow bugs opened in 2026, which were not used for training or
+for choosing settings. Each bug searches only bugs that were closed before it
+was opened, as a real search would. Numbers in brackets are 95% confidence
+ranges.
 
 | Method | Recall@5 | File hit@10 |
 |---|---|---|
@@ -22,9 +30,10 @@ are 95% confidence ranges.
 | Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.482 (0.444 to 0.519) |
 | **Fine-tuned embeddings + files named in the error** | **0.301** (0.265 to 0.335) | **0.559** (0.521 to 0.596) |
 
-- **Recall@5:** share of a bug's related past bugs found in the top 5 results.
+- **Recall@5:** share of a bug's related past bugs found in the top 5 results
+  (425 bugs that have related ones).
 - **File hit@10:** how often a file the real fix changed is among the 10 files
-  suggested from the top 5 results.
+  suggested (651 bugs whose fix changed source files).
 
 When it answers only the 25% of test bugs it is most sure about, a right file
 is in its top 10 for 0.798 of them (0.559 for all bugs). See
@@ -47,30 +56,63 @@ methods. File hits use the real fixes and do not depend on it.
    related train bugs, with in-batch negatives.
 5. **Files named in the error:** Airflow files a traceback names (the last one
    first, up to 5) are suggested before the files guessed from past fixes.
-
-6. **Demo:** the page in `demo/` runs the model in the browser, so there is no
-   server and pasted errors stay on the user's device. It says how sure it is:
-   good match, possible match, not sure or no match.
+6. **Demo:** a plain HTML and JavaScript page runs an 8-bit copy of the model
+   (23 MB instead of 90 MB) with transformers.js, so there is no server. It says
+   how sure it is: good match, possible match, not sure or no match.
 
 Details: [method](docs/method.md) and [all experiments](docs/experiments.md).
 
+## Limits
+
+- It is wrong often: for 44% of the test bugs, no right file was in the 10
+  suggested. Use it to decide where to look first, not as the answer.
+- It knows only Airflow bugs fixed by a merged pull request, up to 8 December
+  2026. It does not update by itself.
+- The model reads only about the first 200 words of a report.
+- The percentages shown in the demo come from the bugs used to choose its
+  confidence levels, so they may be a little high. They are not measured on the
+  test bugs yet.
+
 ## Run it
 
-Needs Python 3.11+ and a GitHub token or a logged-in GitHub CLI for collecting.
+Needs Python 3.12+. The tests run without any data, and Node is needed for the
+ones that check the demo page.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python scripts/evaluate.py --method bm25 --part test
 .venv/bin/python -m unittest discover -s tests -t .
 ```
 
-To try the demo page on your machine, with Node installed for its tests:
+The data and the model are not in this repository. To build them, log in to the
+GitHub CLI or set `GITHUB_TOKEN`, then run these in order:
 
 ```bash
+.venv/bin/python scripts/collect_issues.py --limit 10000
+.venv/bin/python scripts/label_errors.py
+.venv/bin/python scripts/collect_files.py
+.venv/bin/python scripts/clean_text.py
+.venv/bin/python scripts/build_answer_key.py
+.venv/bin/python scripts/split_by_date.py
+.venv/bin/python scripts/fine_tune.py --out data/models/minilm-airflow --batch-size 16
+```
+
+Measure the model, then open the demo at http://localhost:8765:
+
+```bash
+.venv/bin/python scripts/evaluate.py --method embed --model data/models/minilm-airflow --part test --report-files
 .venv/bin/python scripts/export_demo.py --model data/models/minilm-airflow
 python3 -m http.server 8765 --directory demo
 ```
 
-The data is not committed. [docs/method.md](docs/method.md) lists the scripts
-that build it, in order.
+New bugs are closed every day, so freshly collected data gives slightly
+different numbers.
+
+## What is where
+
+| Folder | What it has |
+|---|---|
+| `scripts/` | collecting, cleaning, search, training and scoring |
+| `demo/` | the demo page |
+| `tests/` | unit tests, including that the page and Python give the same answers |
+| `docs/` | [how the data and testing work](docs/method.md), [every experiment](docs/experiments.md) |
