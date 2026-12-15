@@ -124,6 +124,31 @@ report:
 | All | 0.472 | 0.559 |
 
 So the score does separate likely right answers from likely wrong ones. Not
-done yet: confidence ranges for these rows, a threshold picked on `tune` for
-the app to say "not sure", and a better order for bugs with equal confidence
-(they keep date order now).
+done yet: confidence ranges for these rows, and a better order for bugs with
+equal confidence (they keep date order now).
+
+## Confidence levels in the demo
+
+```bash
+.venv/bin/python scripts/confidence_levels.py --model data/models/minilm-airflow --part tune
+```
+
+How similar the best past bug is turned out to be a good sign of a right
+answer, so the demo uses it to say how far to trust each answer. The limits
+were picked on `tune`:
+
+| Level | Rule | File hit@10 on `tune` | Bugs |
+|---|---|---|---|
+| Good match | the report names Airflow files, or similarity is at least 0.8 | 0.644 (0.569 to 0.713) | 37% |
+| Possible match | similarity is at least 0.7 | 0.434 (0.362 to 0.510) | 45% |
+| Not sure | similarity is at least 0.4 | 0.211 (0.118 to 0.303) | 18% |
+| No match | anything lower | no bugs | 0% |
+
+These numbers may be a little too good, because the same bugs were used to
+pick the limits. The levels are not measured on `test` yet.
+
+## The model in the browser
+
+The demo uses the fine-tuned model with 8-bit weights (23 MB instead of 90 MB)
+and 8-bit bug vectors. On `tune`, the JavaScript search got File hit@10 0.470,
+against 0.472 for the Python one.

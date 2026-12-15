@@ -4,9 +4,8 @@ Paste an Apache Airflow bug report or error, and get similar bugs that were
 already fixed, plus the files their fixes changed, which are likely the files
 to fix now.
 
-**Status:** work in progress. Search and a fine-tuned embedding model are built
-and measured. A confidence score is measured. Next: a "not sure" threshold, an API and a
-demo page.
+**Status:** work in progress. Search, a fine-tuned embedding model and a demo
+page that runs in the browser are built and measured. Next: put the demo online.
 
 ## Results
 
@@ -47,6 +46,10 @@ methods. File hits use the real fixes and do not depend on it.
 5. **Files named in the error:** Airflow files a traceback names (the last one
    first, up to 5) are suggested before the files guessed from past fixes.
 
+6. **Demo:** the page in `demo/` runs the model in the browser, so there is no
+   server and pasted errors stay on the user's device. It says how sure it is:
+   good match, possible match, not sure or no match.
+
 Details: [method](docs/method.md) and [all experiments](docs/experiments.md).
 
 ## Run it
@@ -58,6 +61,13 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/evaluate.py --method bm25 --part test
 .venv/bin/python -m unittest discover -s tests -t .
+```
+
+To try the demo page on your machine, with Node installed for its tests:
+
+```bash
+.venv/bin/python scripts/export_demo.py --model data/models/minilm-airflow
+python3 -m http.server 8765 --directory demo
 ```
 
 The data is not committed. [docs/method.md](docs/method.md) lists the scripts
