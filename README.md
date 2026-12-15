@@ -5,8 +5,8 @@ already fixed, plus the files their fixes changed, which are likely the files
 to fix now.
 
 **Status:** work in progress. Search and a fine-tuned embedding model are built
-and measured. Next: saying "not sure" when matches are weak, cited answers, an
-API and a demo page.
+and measured. A confidence score is measured. Next: a "not sure" threshold, an API and a
+demo page.
 
 ## Results
 
@@ -24,6 +24,10 @@ are 95% confidence ranges.
 - **Recall@5:** share of a bug's related past bugs found in the top 5 results.
 - **File hit@10:** how often a file the real fix changed is among the 10 files
   suggested from the top 5 results.
+
+When it answers only the 25% of test bugs it is most sure about, a right file
+is in its top 10 for 0.798 of them (0.559 for all bugs). See
+[answering only when sure](docs/experiments.md#answering-only-when-sure).
 
 The fine-tuned model was picked by its score on separate bugs, from July to
 December 2025. The related-bug answer key is noisy (a hand

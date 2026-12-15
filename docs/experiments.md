@@ -107,3 +107,23 @@ past fixes. Only file suggestions change, so Recall@5 stays the same.
 On `test` the two ranges do not overlap. Not tried yet: a different number of
 named files, or skipping files that almost every traceback passes through,
 such as `airflow/utils/session.py`.
+
+## Answering only when sure
+
+The same command also prints how often a right file is in the top 10 when
+only the most confident bugs are answered. A bug is more confident if its
+report names Airflow files, and then the more of its top 5 past bugs whose
+fixes changed the same file. Fine-tuned embeddings with files named in the
+report:
+
+| Bugs answered | File hit@10 on `tune` | On `test` |
+|---|---|---|
+| 25% most confident | 0.648 | 0.798 |
+| 50% | 0.574 | 0.718 |
+| 75% | 0.537 | 0.639 |
+| All | 0.472 | 0.559 |
+
+So the score does separate likely right answers from likely wrong ones. Not
+done yet: confidence ranges for these rows, a threshold picked on `tune` for
+the app to say "not sure", and a better order for bugs with equal confidence
+(they keep date order now).
