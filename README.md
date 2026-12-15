@@ -4,7 +4,8 @@ A tool that will take an Apache Airflow issue or error, find similar bugs that
 were already fixed, and predict which files need a fix.
 
 **Status:** early work. The data, answer key and date split are built. BM25
-keyword search, embedding search and a mix of both are measured.
+keyword search, embedding search, a mix of both and a fine-tuned embedding
+model are measured.
 
 ## Set up
 
@@ -155,6 +156,8 @@ Results on `test` (2026 bugs):
 | BM25 keyword search | 0.201 (0.174 to 0.231) | 0.406 (0.367 to 0.445) |
 | Embedding search | 0.237 (0.207 to 0.267) | 0.421 (0.382 to 0.459) |
 | BM25 and embeddings mixed | 0.269 (0.237 to 0.304) | 0.482 (0.444 to 0.524) |
+| Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.482 (0.444 to 0.519) |
+| Fine-tuned embeddings mixed with BM25 | 0.297 (0.265 to 0.333) | 0.498 (0.458 to 0.535) |
 
 Splitting code names such as `KubernetesPodOperator` into words was tried on
 `tune` and changed the scores by less than their ranges (Recall@5 0.167 to
@@ -190,6 +193,36 @@ Two small models were compared on `tune`:
 
 The MiniLM mix scored best, so it is the default and the one run on `test`.
 The ranges of the top rows overlap, so the gap between the two models is small.
+
+## Fine-tune the embedding model
+
+```bash
+.venv/bin/python scripts/fine_tune.py --out data/models/minilm-airflow --batch-size 16
+.venv/bin/python scripts/evaluate.py --method embed --model data/models/minilm-airflow --part test
+```
+
+This trains all-MiniLM-L6-v2 further with PyTorch on 2,186 pairs from the
+answer key: a `train` bug report and an earlier bug related to it. In each
+batch the model must pick the right earlier bug for every report out of all
+the earlier bugs in the batch (cross-entropy over cosine similarities), so the
+other bugs act as wrong answers. No bug appears twice in a batch. Only `train`
+bugs are used, so `tune` and `test` stay unseen.
+
+One run: 1 epoch, batch 16, learning rate 2e-5 (batch 32 ran out of memory on
+an 8 GB Mac). Results on `tune`:
+
+| Model | Method | Recall@5 | File hit@10 |
+|---|---|---|---|
+| all-MiniLM-L6-v2 | embed | 0.203 (0.164 to 0.246) | 0.347 (0.301 to 0.396) |
+| all-MiniLM-L6-v2 | mix | 0.233 (0.195 to 0.276) | 0.391 (0.345 to 0.435) |
+| fine-tuned | embed | 0.258 (0.214 to 0.305) | 0.407 (0.363 to 0.454) |
+| fine-tuned | mix | 0.249 (0.208 to 0.295) | 0.398 (0.354 to 0.444) |
+
+The fine-tuned model alone scored best on `tune`, so it is the new choice. On
+`test` it raised Recall@5 from 0.237 to 0.301 over the pretrained model. The
+ranges still touch, so more tune bugs or runs would be needed to be sure of
+the size of the gain. Other settings (more epochs, only the stronger pairs)
+are not tried yet.
 
 ## Run the tests
 
