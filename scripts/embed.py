@@ -65,8 +65,12 @@ class Embeddings:
         else:
             self.vectors = np.asarray(self.encode(texts))
 
-    def search(self, text):
-        """Return all document numbers, most similar first."""
+    def scored(self, text):
+        """Return (document number, similarity) pairs, most similar first."""
         scores = self.vectors @ np.asarray(self.encode([text]))[0]
         order = sorted(range(len(self.numbers)), key=lambda i: (-scores[i], self.numbers[i]))
-        return [self.numbers[i] for i in order]
+        return [(self.numbers[i], float(scores[i])) for i in order]
+
+    def search(self, text):
+        """Return all document numbers, most similar first."""
+        return [number for number, _ in self.scored(text)]
