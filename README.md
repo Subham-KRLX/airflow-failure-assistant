@@ -1,5 +1,7 @@
 # Airflow Failure Assistant
 
+[![Tests](https://github.com/Subham-KRLX/airflow-failure-assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/Subham-KRLX/airflow-failure-assistant/actions/workflows/tests.yml)
+
 Paste an Apache Airflow bug report or error, and get similar bugs that were
 already fixed, plus the files to check first.
 
@@ -90,6 +92,8 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests -t .
 ```
+
+GitHub Actions runs the same tests on every push to main and every pull request.
 
 The data and the model are not in this repository. To build them, log in to the
 GitHub CLI or set `GITHUB_TOKEN`, then run these in order:
