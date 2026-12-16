@@ -36,7 +36,8 @@ export function level(named, similarity) {
  * Find similar past bugs and the files to check first.
  *
  * vectors holds one 8-bit vector per bug. With before, only bugs closed
- * before that time count, so an old report cannot find itself.
+ * before that time count, so an old report cannot find itself. scored has
+ * every bug that counted, the most similar first.
  */
 export function search(query, text, bugs, vectors, before = null) {
   const size = query.length;
@@ -45,7 +46,7 @@ export function search(query, text, bugs, vectors, before = null) {
     if (before && bug.closed >= before) return;
     let score = 0;
     for (let i = 0; i < size; i += 1) score += query[i] * vectors[row * size + i];
-    scored.push({ bug, similarity: score / 127 });
+    scored.push({ bug, row, similarity: score / 127 });
   });
   scored.sort((a, b) => b.similarity - a.similarity || a.bug.number - b.bug.number);
 
@@ -53,6 +54,7 @@ export function search(query, text, bugs, vectors, before = null) {
   const named = reportFiles(text);
   const guessed = predictFiles(found.map(({ bug }) => bug)).filter((path) => !named.includes(path));
   return {
+    scored,
     found,
     files: [...named, ...guessed].slice(0, TOP_FILES)
       .map((path) => ({ path, named: named.includes(path), from: found.filter(({ bug }) => bug.files.includes(path)).length })),

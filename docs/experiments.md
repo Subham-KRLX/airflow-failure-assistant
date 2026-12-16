@@ -181,3 +181,8 @@ The levels keep their order on `test`, and the ranges do not overlap between
 The demo uses the fine-tuned model with 8-bit weights (23 MB instead of 90 MB)
 and 8-bit bug vectors. On `tune`, the JavaScript search got File hit@10 0.470,
 against 0.472 for the Python one.
+
+Each needle on the page is one past bug. `export_demo.py` places them with
+t-SNE, so similar bugs are close together, and the page then spreads them
+evenly around the text. The map is only for looks: the ranking uses the full
+vectors.

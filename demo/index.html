@@ -5,56 +5,103 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airflow Failure Assistant</title>
 <meta name="description" content="Paste an Apache Airflow error and find similar bugs that were already fixed, and the files to check first.">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#93c4ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d2136" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2393c4ec'/%3E%3Cpath d='M27 5 11.5 23.5 8.5 20.5z' fill='%23ff4f14'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header>
-  <h1>Airflow Failure Assistant</h1>
-  <p>Paste an Apache Airflow error or bug report. You get similar bugs that were already fixed, and the files to check first.</p>
-</header>
+<section class="hero" id="top">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <header>
+    <a class="name" href="#top" data-solid>Airflow Failure Assistant</a>
+    <nav aria-label="Page" data-solid>
+      <a href="#score">Score</a>
+      <a href="#how">How it works</a>
+    </nav>
+  </header>
+
+  <div class="ask">
+    <h1><span data-solid>Paste the error.</span> <span data-solid>Get pointed</span> <span data-solid>to the fix.</span></h1>
+    <p class="lead" data-solid>Each needle is one of <span id="count">3,352</span> fixed Apache Airflow bugs. Paste yours and they turn to the closest match.</p>
+    <form id="form" data-solid>
+      <label for="report">Error or bug report</label>
+      <textarea id="report" rows="6" spellcheck="false" placeholder="Traceback (most recent call last): ..."></textarea>
+      <div class="actions">
+        <button type="submit" id="submit" disabled>Find the fix</button>
+        <p id="status" role="status">Loading the model…</p>
+      </div>
+    </form>
+    <div class="examples" data-solid>
+      <p id="examples-title">Or try a real bug from 2026</p>
+      <div id="examples" role="group" aria-labelledby="examples-title"></div>
+    </div>
+  </div>
+  <div id="tag" hidden aria-hidden="true"></div>
+</section>
 
 <main>
-  <form id="form">
-    <label for="report">Error or bug report</label>
-    <textarea id="report" rows="11" spellcheck="false" placeholder="Traceback (most recent call last): ..."></textarea>
-    <div class="actions">
-      <button type="submit" id="submit" disabled>Find similar bugs</button>
-      <p id="status" role="status">Loading the model…</p>
+  <section id="results" class="results" aria-labelledby="verdict" hidden>
+    <div class="verdict">
+      <h2 id="verdict" tabindex="-1"></h2>
+      <p id="rate"></p>
+      <p id="example-note" hidden></p>
+      <a class="again" href="#report" id="again">Try another error</a>
     </div>
-  </form>
-
-  <section class="examples" aria-labelledby="examples-title">
-    <h2 id="examples-title">Or try a real bug from 2026</h2>
-    <div id="examples"></div>
-  </section>
-
-  <section id="results" aria-live="polite" hidden>
-    <p id="verdict"></p>
-    <p id="example-note" hidden></p>
-    <div id="lists" class="columns">
-      <section>
-        <h2>Files to check first</h2>
+    <div id="lists">
+      <section aria-labelledby="files-title">
+        <div class="bar">
+          <h3 id="files-title">Files to check first</h3>
+          <button type="button" id="copy">Copy the list</button>
+        </div>
         <ol id="files"></ol>
         <p id="no-files" hidden>The closest bugs have no usable fix files.</p>
       </section>
-      <section>
-        <h2>Similar fixed bugs</h2>
+      <section id="truth" aria-labelledby="truth-title" hidden>
+        <h3 id="truth-title">What the real fix changed</h3>
+        <ul id="truth-files"></ul>
+      </section>
+      <section aria-labelledby="bugs-title">
+        <h3 id="bugs-title">Similar fixed bugs</h3>
         <ol id="bugs"></ol>
       </section>
     </div>
-    <section id="truth" hidden>
-      <h2>What the real fix changed</h2>
-      <ul id="truth-files"></ul>
-    </section>
+  </section>
+
+  <section class="score" id="score" aria-labelledby="score-title">
+    <h2 id="score-title">It points the right way 56 times out of 100.</h2>
+    <p class="lead">Tested on 651 Airflow bugs from 2026 that it never trained on. A hit means a file the real fix changed was among the 10 it suggested.</p>
+    <div id="methods"></div>
+    <p class="limit">It still misses 44 in 100. Use it to decide where to look first, not as the answer.</p>
+  </section>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it finds the file</h2>
+    <ol>
+      <li>
+        <h3>Strip the noise</h3>
+        <p>Times, ids and machine paths are removed, so the same error looks the same on two people’s machines.</p>
+      </li>
+      <li>
+        <h3>Compare the meaning</h3>
+        <p>A small language model, fine-tuned on past Airflow bugs, scores your text against every fixed bug. It reads only the start of a long report, so put the error near the top.</p>
+      </li>
+      <li>
+        <h3>Point to the code</h3>
+        <p>Airflow files named in your traceback come first. Then come the files that the fixes of the five closest bugs changed most.</p>
+      </li>
+    </ol>
   </section>
 </main>
 
 <footer>
-  <p>Your text stays in your browser. The search runs on your device with a fine-tuned MiniLM model.</p>
-  <p>It searches <span id="count">past</span> Airflow bugs fixed by a merged pull request<span id="updated"></span>. It compares meaning using about the first 200 words, so put the error near the top. It can be wrong.</p>
-  <p>The percentages come from 651 bugs opened in 2026 that were not used for training.</p>
+  <p class="big">Your text never leaves this page.</p>
+  <div>
+    <p>The whole search runs in your browser. The bugs are ones fixed by a merged pull request<span id="updated"></span>.</p>
+    <p>Built by <a href="https://github.com/Subham-KRLX" target="_blank" rel="noopener">Subham Sangwan</a>. The <a href="https://github.com/Subham-KRLX/airflow-failure-assistant" target="_blank" rel="noopener">code is on GitHub</a>. A personal project, not part of Apache Airflow or endorsed by the Apache Software Foundation.</p>
+  </div>
 </footer>
 </body>
 </html>
