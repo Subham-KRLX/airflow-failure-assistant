@@ -4,6 +4,7 @@ colorFrom: green
 colorTo: gray
 sdk: static
 app_file: index.html
+license: apache-2.0
 short_description: Find similar fixed Airflow bugs and the files to check
 ---
 

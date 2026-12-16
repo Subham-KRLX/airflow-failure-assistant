@@ -126,4 +126,10 @@ different numbers.
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). The demo model is fine-tuned from
+[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2),
+which is also Apache 2.0. The bug reports come from the public
+[Apache Airflow](https://github.com/apache/airflow) issue tracker.
+
+This is a personal project. It is not part of Apache Airflow or endorsed by the
+Apache Software Foundation.
