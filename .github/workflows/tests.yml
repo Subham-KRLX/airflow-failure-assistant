@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # The tests need only these two, and the CPU build of torch is much smaller.
+      - name: Install numpy and torch
+        run: |
+          grep -E '^(numpy|torch)==' requirements.txt > test-requirements.txt
+          pip install -r test-requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
