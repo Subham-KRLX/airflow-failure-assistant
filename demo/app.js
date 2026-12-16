@@ -61,8 +61,8 @@ function fileItem({ path, named, from }) {
   return item;
 }
 
-function bugItem({ bug, similarity }) {
-  const item = element('li');
+function bugItem({ bug, similarity }, place) {
+  const item = element('li', '', { style: `--place: ${place + 1}` });
   const body = element('div');
   const fixes = bug.fixes.map((fix) => {
     const line = element('p', 'Fixed by: ', { class: 'fix' });
@@ -111,7 +111,11 @@ function show(result, text) {
     const suggested = new Set(result.files.map(({ path }) => path));
     $('truth-files').replaceChildren(...example.files.map((path) => truthItem(path, suggested)));
   }
+  // The entrance plays once the page moves to the results. Reading the width
+  // makes the browser see that the class is gone, so it can play again.
+  $('results').classList.remove('enter');
   $('results').hidden = false;
+  void $('results').offsetWidth;
 }
 
 async function run() {
@@ -141,6 +145,7 @@ async function run() {
       // The text was changed while the needles turned, so stay with the form.
       if ($('report').value !== report) return;
     }
+    $('results').classList.add('enter');
     $('results').scrollIntoView({ block: 'start' });
     $('verdict').focus({ preventScroll: true });
   } catch (error) {
@@ -339,12 +344,14 @@ $('report').addEventListener('input', () => {
   $('tag').hidden = true;
   if (embed) $('status').textContent = '';
 });
-$('again').addEventListener('click', (event) => {
-  event.preventDefault();
-  scrollTo({ top: 0 });
-  $('report').focus({ preventScroll: true });
-  $('report').select();
-});
+for (const id of ['again', 'paste']) {
+  $(id).addEventListener('click', (event) => {
+    event.preventDefault();
+    scrollTo({ top: 0 });
+    $('report').focus({ preventScroll: true });
+    $('report').select();
+  });
+}
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(last.files.map(({ path }) => path).join('\n'));

@@ -113,9 +113,13 @@ nav { display: flex; gap: clamp(1rem, 2.5vw, 2rem); }
 h1 { font-size: clamp(2.6rem, 5.4vw, 5.75rem); }
 h1 span { display: table; white-space: nowrap; }
 .lead { max-width: 34rem; font-size: 1.1875rem; line-height: 1.42; }
-.ask .lead { width: fit-content; max-width: 31rem; margin: 1.25rem 0 1.75rem; color: var(--soft); }
+.quick { width: fit-content; max-width: 34rem; margin: 1.25rem 0 1.5rem; padding-left: 1.4em; color: var(--soft); font-size: 1.0625rem; line-height: 1.6; }
+.quick b { color: var(--ink); }
+.quick li::marker { color: var(--ink); font-weight: 700; }
 .ask form { max-width: 37rem; }
-label { display: block; margin-bottom: 0.5rem; font-weight: 650; }
+.field-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-bottom: 0.5rem; }
+.field-name a { padding: 0.25rem 0; font-size: 0.9375rem; }
+label { font-weight: 650; }
 
 textarea {
   display: block;
@@ -193,6 +197,17 @@ small { display: block; color: var(--muted); font-size: 0.9375rem; }
 .hit { color: var(--good); font-weight: 700; }
 .miss { color: var(--muted); }
 
+/* The answer comes in after a search: the verdict, then one bug after another. */
+@keyframes slide { from { opacity: 0; transform: translateX(-2rem); } }
+@keyframes rise { from { opacity: 0; transform: translateY(1.25rem); } }
+@media (prefers-reduced-motion: no-preference) {
+  .enter .verdict h2 { animation: slide 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
+  .enter .verdict > :not(h2), .enter #bugs li, .enter #files-part, .enter #truth {
+    animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.25s + var(--place, 1) * 0.07s) backwards;
+  }
+  .enter #files-part, .enter #truth { --place: 6; }
+}
+
 /* Score: 100 needles for each method. */
 .score { padding: clamp(4rem, 9vw, 8rem) var(--edge); background: var(--flare); color: var(--flare-ink); }
 .score h2, .how h2 { max-width: 15ch; font-size: clamp(2.6rem, 7vw, 6.5rem); }
@@ -214,6 +229,22 @@ small { display: block; color: var(--muted); font-size: 0.9375rem; }
 .how li { padding-top: 1.25rem; border-top: 2px solid var(--ink); }
 .how li p { max-width: 28rem; margin-top: 0.625rem; color: var(--muted); }
 
+.how .lead { margin-top: 1.75rem; }
+
+/* How to use it: one row for each step. */
+.use { padding: clamp(4rem, 9vw, 8rem) var(--edge); }
+.use h2 { font-size: clamp(2.6rem, 7vw, 6.5rem); }
+.use ol { margin: clamp(2rem, 4vw, 3.5rem) 0 1rem; padding: 0; list-style: none; counter-reset: step; }
+.use li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 1rem clamp(2rem, 6vw, 6rem); padding: 1.75rem 0; border-top: 2px solid var(--ink); counter-increment: step; }
+.use h3::before { content: counter(step) '. '; }
+.use li p, .use dd { max-width: 38rem; color: var(--muted); }
+.use b { color: var(--ink); }
+.use dl, .use dd { margin: 0; }
+.use dt { font-weight: 700; }
+.use dd + dt { margin-top: 1rem; }
+.use pre { margin: 0.875rem 0 0; padding: 1rem; overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--field); }
+.use pre code { overflow-wrap: normal; }
+
 footer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 2.5rem; padding: clamp(3.5rem, 7vw, 6rem) var(--edge) 3rem; background: var(--sky); }
 footer .big { max-width: 12ch; font-size: clamp(2.25rem, 5vw, 4.5rem); }
 footer div { max-width: 32rem; }
@@ -227,13 +258,13 @@ footer div p + p { margin-top: 0.75rem; }
   #field { position: static; order: 1; height: 21rem; }
   .results, footer { grid-template-columns: minmax(0, 1fr); }
   .verdict { position: static; }
-  .how ol { grid-template-columns: minmax(0, 1fr); }
+  .how ol, .use li { grid-template-columns: minmax(0, 1fr); }
   .method { grid-template-columns: minmax(0, 1fr) auto; }
   .method svg { grid-column: 1 / -1; grid-row: 2; }
 }
 
 @media (max-width: 26rem) {
-  nav a[href='#how'] { display: none; }
+  nav a:not([href='#use']) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -30,15 +30,25 @@ There is nothing to install.
 1. **Open the [live demo](https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant)**
    and wait until it says "Ready". The first visit takes longer, because it
    downloads the model.
-2. **Paste your Airflow error.** The full traceback works best. No error at hand?
-   Click one of the real bugs below the box.
-3. **Click "Find the fix".** The needles turn to the closest past bug, then the
+2. **Copy your Airflow error**, from `Traceback (most recent call last)` down to the
+   last error line. Where to find it:
+
+   | What went wrong | Where the error is |
+   |---|---|
+   | A task failed | In the Airflow UI, open the Dag, click the red task, then its **Logs** tab. Look near the end. |
+   | The Dag does not load | Airflow 3: **Dag Import Errors** on the Home page, then **Copy stack trace**. Airflow 2: the red **Broken DAG** message above the list of DAGs. |
+   | The UI shows nothing | The logs of the scheduler or worker, for example `docker compose logs airflow-scheduler`. |
+
+   No error at hand? Click one of the real bugs below the box.
+3. **Paste it in the box** and add a line about what you were doing. More detail
+   gives better answers.
+4. **Click "Find the fix".** The needles turn to the closest past bug, then the
    page moves down to the answer.
-4. **Read how sure it is.** With "Not sure", treat the answer as a guess. With
+5. **Read how sure it is.** With "Not sure", treat the answer as a guess. With
    "Your own code", check the line it names first.
-5. **Look at the similar bugs.** Each one links to its GitHub issue and to the pull
+6. **Look at the similar bugs.** Each one links to its GitHub issue and to the pull
    request that fixed it, so you can see how it was solved.
-6. **Open the files from the top of the list.** "Copy the list" copies all of them.
+7. **Open the files from the top of the list.** "Copy the list" copies all of them.
 
 For example, the "Celery traceback" bug gives a good match, with
 `celery_executor.py` first. The real fix did change that file.

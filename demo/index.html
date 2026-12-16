@@ -18,6 +18,7 @@
   <header>
     <a class="name" href="#top" data-solid>Airflow Failure Assistant</a>
     <nav aria-label="Page" data-solid>
+      <a href="#use">How to use</a>
       <a href="#score">Score</a>
       <a href="#how">How it works</a>
     </nav>
@@ -25,9 +26,16 @@
 
   <div class="ask">
     <h1><span data-solid>Paste the error.</span> <span data-solid>Get pointed</span> <span data-solid>to the fix.</span></h1>
-    <p class="lead" data-solid>Each needle is one of <span id="count">3,352</span> fixed Apache Airflow bugs. Paste yours and they turn to the closest match.</p>
+    <ol class="quick" data-solid>
+      <li><b>Copy the error</b> from the failed task’s Logs tab in Airflow.</li>
+      <li><b>Paste it</b> in the box below.</li>
+      <li><b>Click “Find the fix”</b> to see how similar bugs were fixed.</li>
+    </ol>
     <form id="form" data-solid>
-      <label for="report">Error or bug report</label>
+      <div class="field-name">
+        <label for="report">Error or bug report</label>
+        <a href="#use">How to use it</a>
+      </div>
       <textarea id="report" rows="6" spellcheck="false" placeholder="Traceback (most recent call last): ..."></textarea>
       <div class="actions">
         <button type="submit" id="submit" disabled>Find the fix</button>
@@ -35,7 +43,7 @@
       </div>
     </form>
     <div class="examples" data-solid>
-      <p id="examples-title">Or try a real bug from 2026</p>
+      <p id="examples-title">No error? Try a real bug from 2026</p>
       <div id="examples" role="group" aria-labelledby="examples-title"></div>
     </div>
   </div>
@@ -71,6 +79,44 @@
     </div>
   </section>
 
+  <section class="use" id="use" aria-labelledby="use-title">
+    <h2 id="use-title">How to use it</h2>
+    <ol>
+      <li>
+        <h3>Find the error in Airflow</h3>
+        <dl>
+          <dt>A task failed</dt>
+          <dd>Open the Dag, click the red task, then its <b>Logs</b> tab. The error is near the end.</dd>
+          <dt>The Dag does not load</dt>
+          <dd>In Airflow 3, open <b>Dag Import Errors</b> on the Home page and use <b>Copy stack trace</b>. In Airflow 2, it is the red <b>Broken DAG</b> message above the list of DAGs.</dd>
+          <dt>The UI shows nothing</dt>
+          <dd>Read the logs of the scheduler or the worker. With Docker Compose, run <code>docker compose logs airflow-scheduler</code>.</dd>
+        </dl>
+      </li>
+      <li>
+        <h3>Copy all of it</h3>
+        <div>
+          <p>Start at “Traceback” and stop after the last error line, like this:</p>
+          <pre tabindex="0" aria-label="Example of an error to copy"><code>Traceback (most recent call last):
+  File ".../airflow/executors/celery_executor.py", line 290, in sync
+    self.update_all_task_states()
+  File ".../airflow/models/taskinstance.py", line 812, in get_state
+    return session.scalar(query)
+sqlalchemy.exc.OperationalError: server closed the connection</code></pre>
+        </div>
+      </li>
+      <li>
+        <h3>Paste it in the box</h3>
+        <p>Add a line about what you were doing, such as “after upgrading to 3.1, tasks stay queued”. More detail gives better answers. Then click “Find the fix”.</p>
+      </li>
+      <li>
+        <h3>Read the answer</h3>
+        <p>First see how sure it is. Then open the similar bugs to see how each was fixed. If you work on Airflow’s code, start with the files in the list.</p>
+      </li>
+    </ol>
+    <a class="again" href="#report" id="paste">Go to the box</a>
+  </section>
+
   <section class="score" id="score" aria-labelledby="score-title">
     <h2 id="score-title">It points the right way 59 times out of 100.</h2>
     <p class="lead">Tested on 651 Airflow bugs from 2026 that it never trained on. A hit means a file the real fix changed was among the 10 it suggested.</p>
@@ -80,6 +126,7 @@
 
   <section class="how" id="how" aria-labelledby="how-title">
     <h2 id="how-title">How it finds the file</h2>
+    <p class="lead">It compares your text with <span id="count">3,352</span> fixed Apache Airflow bugs. Each needle at the top is one of them.</p>
     <ol>
       <li>
         <h3>Strip the noise</h3>
