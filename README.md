@@ -20,6 +20,29 @@ the files to check first.
 - **Private.** The search runs in your browser, so the text you paste is not sent
   anywhere. The first visit downloads about 31 MB.
 
+## How to use it
+
+There is nothing to install.
+
+1. **Open the [live demo](https://huggingface.co/spaces/Subham-KRLX/airflow-failure-assistant)**
+   and wait until it says "Ready". The first visit takes longer, because it
+   downloads the model.
+2. **Paste your Airflow error.** The full traceback works best. No error at hand?
+   Click one of the real bugs below the box.
+3. **Click "Find the fix".** The needles turn to the closest past bug, then the
+   page moves down to the answer.
+4. **Read how sure it is.** With "Good match", start with the files. With "Not
+   sure", treat them as a guess.
+5. **Open the files from the top of the list.** "Copy the list" copies all of them.
+6. **Look at the similar bugs.** Each one links to its GitHub issue and to the pull
+   request that fixed it, so you can see how it was solved.
+
+For example, the "Celery traceback" bug gives a good match, with
+`celery_executor.py` first. The real fix did change that file.
+
+If it says "No match", paste more of the error, with the last lines of the
+traceback included.
+
 ## Results
 
 On 651 Airflow bugs from 2026, a file the real fix changed was among the 10
