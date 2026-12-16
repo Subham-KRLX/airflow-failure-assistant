@@ -7,6 +7,7 @@ on the tune bugs.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -14,27 +15,41 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.embed import MODEL, Embeddings  # noqa: E402
 from scripts.evaluate import (  # noqa: E402
-    BUGS, KEY, MAX_FIX_FILES, SPLIT, TOP_BUGS, confidence_range, document_text, file_hit, merge_files,
+    BUGS, FILE_BUGS, KEY, MAX_FIX_FILES, SPLIT, confidence_range, document_text, file_hit, merge_files,
     predict_files, query_text, report_files,
 )
 
 GOOD = 0.8
 POSSIBLE = 0.7
 OFF_TOPIC = 0.4  # no full tune report is this far from every past bug
-LEVELS = ('good', 'possible', 'unsure', 'none')
+LEVELS = ('own', 'good', 'possible', 'unsure', 'none')
+
+FRAME = re.compile(r'File "([^"\n]+)", line (\d+)')
+DAG_FILE = re.compile(r'(?:^|[\\/])dags[\\/]')
+
+
+def own_frame(report):
+    """Return (path, line) when the last traceback line is in the user's own DAG, else None.
+
+    The error was raised there, so it is most likely not a bug in Airflow.
+    """
+    frames = FRAME.findall(report)
+    if not frames or not DAG_FILE.search(frames[-1][0]) or '-packages' in frames[-1][0]:
+        return None
+    return frames[-1]
 
 
 def level(named, similarity):
     """Return how far to trust an answer.
 
-    named holds the Airflow files the report names, similarity is the cosine
-    similarity of the best past bug.
+    named holds the files the report names that a past fix changed, so a made-up
+    path does not count. similarity is the cosine similarity of the best past bug.
     """
+    if similarity < OFF_TOPIC:
+        return 'none'
     if named or similarity >= GOOD:
         return 'good'
-    if similarity >= POSSIBLE:
-        return 'possible'
-    return 'unsure' if similarity >= OFF_TOPIC else 'none'
+    return 'possible' if similarity >= POSSIBLE else 'unsure'
 
 
 def hits_by_level(index, bugs, key, numbers):
@@ -46,10 +61,12 @@ def hits_by_level(index, bugs, key, numbers):
             continue
         text = query_text(bugs[number])
         opened = bugs[number]['created_at']
-        past = [(n, score) for n, score in index.scored(text) if bugs[n]['closed_at'] < opened][:TOP_BUGS]
+        past = [(n, score) for n, score in index.scored(text) if bugs[n]['closed_at'] < opened]
+        known = {path for n, _ in past for path in fix_files.get(n, [])}
         named = report_files(text)
-        files = merge_files(named, predict_files([n for n, _ in past], fix_files))
-        hits[level(named, past[0][1])].append(file_hit(files, fix_files[number]))
+        files = merge_files(named, predict_files([n for n, _ in past[:FILE_BUGS]], fix_files))
+        name = 'own' if own_frame(bugs[number]['body']) else level([p for p in named if p in known], past[0][1])
+        hits[name].append(file_hit(files, fix_files[number]))
     return hits
 
 

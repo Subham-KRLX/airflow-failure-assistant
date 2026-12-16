@@ -1,22 +1,23 @@
 import { env, pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 import { cleanReport, normalize } from './clean.js';
 import { Field } from './field.js';
-import { search } from './search.js';
+import { ownFrame, search } from './search.js';
 
 // The rates come from scripts/confidence_levels.py on the test bugs.
 const VERDICTS = {
-  good: ['Good match', 'For test bugs like this, a right file was in the list 73% of the time.'],
-  possible: ['Possible match', 'For test bugs like this, a right file was in the list 42% of the time.'],
-  unsure: ['Not sure', 'Nothing very close was found. For test bugs like this, a right file was in the list only 29% of the time.'],
+  own: ['Your own code'],
+  good: ['Good match', 'For test bugs like this, a right file was in the list 79% of the time.'],
+  possible: ['Possible match', 'For test bugs like this, a right file was in the list 48% of the time.'],
+  unsure: ['Not sure', 'Nothing very close was found. For test bugs like this, a right file was in the list only 33% of the time.'],
   none: ['No match', 'This does not look like any past Airflow bug. Try pasting the full error.'],
 };
 
 // File hit@10 on the 651 test bugs, from docs/experiments.md.
 const METHODS = [
-  ['Keyword search', 40.6],
-  ['Language model, before training', 42.1],
-  ['After training on Airflow bugs', 48.2],
-  ['Plus files named in the error', 55.9],
+  ['Keyword search', 45.0],
+  ['Language model, before training', 47.5],
+  ['After training on Airflow bugs', 52.4],
+  ['Plus files named in the error', 59.3],
 ];
 // Long enough to see the needles turn before the page moves on.
 const SWING = 2200;
@@ -55,7 +56,7 @@ function fileItem({ path, named, from }) {
   const item = element('li', '', named ? { class: 'named' } : {});
   const reasons = [];
   if (named) reasons.push('named in your text');
-  if (from) reasons.push(`changed by the fix of ${from} of the 5 bugs`);
+  if (from) reasons.push(`changed by the fixes of ${from} of the 10 closest bugs`);
   item.append(pathCode(path), element('small', reasons.join(', ')));
   return item;
 }
@@ -63,12 +64,12 @@ function fileItem({ path, named, from }) {
 function bugItem({ bug, similarity }) {
   const item = element('li');
   const body = element('div');
-  const details = element('small', `Closed ${day(bug.closed)}, fixed by `);
-  bug.fixes.forEach((fix, i) => {
-    if (i) details.append(', ');
-    details.append(link(`#${fix.number}`, github('pull', fix.number)));
+  const fixes = bug.fixes.map((fix) => {
+    const line = element('p', 'Fixed by: ', { class: 'fix' });
+    line.append(link(fix.title, github('pull', fix.number)));
+    return line;
   });
-  body.append(link(bug.title, github('issues', bug.number)), details);
+  body.append(link(bug.title, github('issues', bug.number)), ...fixes, element('small', `Closed ${day(bug.closed)}`));
   item.append(element('data', similarity.toFixed(2), { value: similarity.toFixed(2), title: 'Similarity, 1 is the same text' }), body);
   return item;
 }
@@ -80,12 +81,21 @@ function truthItem(path, suggested) {
   return item;
 }
 
-function show(result) {
-  const [title, rate] = VERDICTS[result.level];
+/** True for an error pasted without any words about it. */
+const isBare = (text) => /^Traceback \(/.test(text) || text.split(/\s+/).length < 25;
+
+function show(result, text) {
+  const { level, own } = result;
+  const [title, rate] = VERDICTS[level];
   last = result;
   $('verdict').textContent = title;
-  $('rate').textContent = rate;
-  $('lists').hidden = result.level === 'none';
+  $('rate').textContent = own
+    ? `The error was raised in ${own.path.split(/[\\/]/).at(-1)}, line ${own.line}. Check that line first. It is probably not a bug in Airflow.`
+    : rate;
+  $('bare').hidden = Boolean(example || own || level === 'none' || !isBare(text));
+  $('lists').hidden = level === 'none';
+  $('files-part').hidden = Boolean(own);
+  $('bugs-title').textContent = own ? 'If that line is fine, see these bugs' : 'Similar bugs and their fixes';
   $('files').replaceChildren(...result.files.map(fileItem));
   $('copy').hidden = !result.files.length;
   $('copy').textContent = 'Copy the list';
@@ -118,9 +128,11 @@ async function run() {
   try {
     const query = (await embed(text, { pooling: 'mean', normalize: true })).data;
     const result = search(query, text, bugs, vectors, example?.opened);
-    show(result);
+    result.own = ownFrame(report);
+    if (result.own) result.level = 'own';
+    show(result, text);
     turn(result);
-    $('status').textContent = `${VERDICTS[result.level][0]}. ${result.level === 'none' ? '' : 'The files are below.'}`.trim();
+    $('status').textContent = `${VERDICTS[result.level][0]}. ${result.level === 'none' ? '' : 'The details are below.'}`.trim();
     if (field && !calm.matches) {
       // On a phone the needles are below the form.
       const { top, bottom } = $('field').getBoundingClientRect();
@@ -261,7 +273,7 @@ function drawScore() {
       needle.style.transitionDelay = `${n * 7}ms`;
       chart.append(needle);
     }
-    row.append(element('p', name), chart, element('strong', `${rate}%`));
+    row.append(element('p', name), chart, element('strong', `${rate.toFixed(1)}%`));
     return row;
   });
   $('methods').replaceChildren(...rows);

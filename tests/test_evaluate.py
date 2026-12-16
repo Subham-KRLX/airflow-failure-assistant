@@ -2,7 +2,7 @@ import unittest
 
 from scripts.bm25 import BM25
 from scripts.evaluate import (Newest, accuracy_by_coverage, confidence, confidence_range, evaluate, file_hit, make_method, merge_files,
-                              predict_files, recall, report_files)
+                              only_traceback, predict_files, recall, report_files)
 
 
 def bug(created, closed):
@@ -56,6 +56,14 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(recalls, [])
         self.assertEqual(hits, [0.0])
 
+    def test_files_come_from_more_bugs_than_recall_counts(self):
+        bugs = {n: bug('2024-01-01', '2024-01-05') for n in range(1, 8)} | {9: bug('2024-02-01', '2024-02-02')}
+        key = {n: {'fix_files': [f'{n}.py'], 'related': []} for n in range(1, 8)}
+        key[9] = {'fix_files': ['7.py'], 'related': [{'number': 7}]}
+        recalls, hits, _ = evaluate(lambda text: list(range(1, 8)), bugs, key, [9])
+        self.assertEqual(recalls, [0.0])
+        self.assertEqual(hits, [1.0])
+
     def test_newest_baseline_ignores_the_text(self):
         newest = Newest({1: 'a', 3: 'b', 2: 'c'})
         self.assertEqual(newest.search('anything'), [3, 2, 1])
@@ -68,6 +76,15 @@ class EvaluateTests(unittest.TestCase):
         self.key[3]['fix_files'] = [f'{n}.py' for n in range(21)]
         _, hits, _ = evaluate(lambda text: [1], self.bugs, self.key, [3])
         self.assertEqual(hits, [])
+
+
+class TracebackTests(unittest.TestCase):
+    def test_keeps_the_traceback_up_to_its_error(self):
+        trace = 'Traceback (most recent call last):\n  File "a.py", in f\n    raise ValueError(1)\nsqlalchemy.exc.OperationalError: x'
+        self.assertEqual(only_traceback(f'My dag fails\n{trace}\nPlease help'), trace)
+
+    def test_no_traceback_gives_no_text(self):
+        self.assertEqual(only_traceback('ValueError: x'), '')
 
 
 class ReportFilesTests(unittest.TestCase):

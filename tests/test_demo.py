@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 
 from scripts.clean_text import clean_report, normalize
-from scripts.confidence_levels import level
-from scripts.evaluate import TOP_FILES, merge_files, predict_files, report_files
+from scripts.confidence_levels import level, own_frame
+from scripts.evaluate import FILE_BUGS, TOP_BUGS, TOP_FILES, merge_files, predict_files, report_files
 
 DEMO = Path(__file__).resolve().parents[1] / 'demo'
 
@@ -22,12 +22,14 @@ REPORTS = [
     '  File "/usr/lib/python3/site-packages/airflow/utils/session.py", line 9, in wrapper\nKeyError: \'x\'',
     'see https://github.com/apache/airflow/blob/main/airflow/www/views.py#L10-L20 and [docs](https://example.com/a) #1234 GH-99',
     'pod 10.0.0.1 id 123e4567-e89b-12d3-a456-426614174000 at 0x7f3a hash deadbeef12345678 <!-- hidden\ncomment --> end',
+    'Traceback:\n  File "/x/site-packages/airflow/models/dag.py", line 5, in run\n  File "/opt/airflow/dags/a.py", line 22, in f\nKeyError: 1',
+    '  File "C:\\dags\\a.py", line 3 in f\n  File "/opt/dags/x/site-packages/b.py", line 4, in g',
     '![shot](https://example.com/a.png) <details><summary>log</summary>\n[2024-01-01 10:00:00] {a.py:42} ERROR - bad\n</details>\n\n\n\nend  ',
 ]
 
 SCRIPT = """
 import { cleanReport, normalize } from './clean.js';
-import { search } from './search.js';
+import { ownFrame, search } from './search.js';
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const { reports, bugs, vectors, queries, before } = JSON.parse(input);
@@ -35,7 +37,7 @@ const answers = queries.map(({ vector, text }) => {
   const { found, files, level } = search(vector, text, bugs, vectors, before);
   return { found: found.map(({ bug }) => bug.number), files: files.map(({ path }) => path), level };
 });
-console.log(JSON.stringify({ clean: reports.map(cleanReport), normal: reports.map(normalize), answers }));
+console.log(JSON.stringify({ clean: reports.map(cleanReport), normal: reports.map(normalize), own: reports.map(ownFrame), answers }));
 """
 
 
@@ -70,18 +72,25 @@ class DemoTests(unittest.TestCase):
                 self.assertEqual(clean, clean_report(report))
                 self.assertEqual(normal, normalize(report))
 
+    def test_finds_the_users_own_code_like_python(self):
+        for report, own in zip(REPORTS, self.result['own']):
+            with self.subTest(report=report[:40]):
+                self.assertEqual(own and (own['path'], own['line']), own_frame(report))
+        self.assertEqual(sum(map(bool, self.result['own'])), 1)
+
     def test_ranks_and_suggests_files_like_python(self):
         fix_files = {bug['number']: bug['files'] for bug in self.bugs}
         levels = set()
         for query, answer in zip(self.queries, self.result['answers']):
             scored = sorted(
                 (-sum(q * v for q, v in zip(query['vector'], vector)) / 127, bug['number'])
-                for bug, vector in zip(self.bugs, self.vectors) if bug['closed'] < self.before)[:5]
+                for bug, vector in zip(self.bugs, self.vectors) if bug['closed'] < self.before)
             found = [number for _, number in scored]
             named = report_files(query['text'])
-            self.assertEqual(answer['found'], found)
-            self.assertEqual(answer['files'], merge_files(named, predict_files(found, fix_files))[:TOP_FILES])
-            self.assertEqual(answer['level'], level(named, -scored[0][0]))
+            known = {path for number in found for path in fix_files[number]}
+            self.assertEqual(answer['found'], found[:TOP_BUGS])
+            self.assertEqual(answer['files'], merge_files(named, predict_files(found[:FILE_BUGS], fix_files))[:TOP_FILES])
+            self.assertEqual(answer['level'], level([path for path in named if path in known], -scored[0][0]))
             levels.add(answer['level'])
         self.assertGreater(len(levels), 1)
 

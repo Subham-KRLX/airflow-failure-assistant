@@ -130,7 +130,7 @@ titles and descriptions. Two scores are printed with a 95% bootstrap range:
 
 - **Recall@5:** the share of a bug's related bugs found in the top 5 results.
 - **File hit@10:** how often a file the fix really changed is among the 10 files
-  most changed by the fixes of the top 5 results. Fixes with more than 20 source
+  most changed by the fixes of the top 10 results. Fixes with more than 20 source
   files are left out, as in the answer key.
 
 Choices are made on `tune`, and `test` is run once at the end of each step.

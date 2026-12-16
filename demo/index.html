@@ -47,11 +47,16 @@
     <div class="verdict">
       <h2 id="verdict" tabindex="-1"></h2>
       <p id="rate"></p>
+      <p id="bare" hidden>That was measured on full bug reports. With only an error it is right less often, so add a line about what you were doing.</p>
       <p id="example-note" hidden></p>
       <a class="again" href="#report" id="again">Try another error</a>
     </div>
     <div id="lists">
-      <section aria-labelledby="files-title">
+      <section aria-labelledby="bugs-title">
+        <h3 id="bugs-title">Similar bugs and their fixes</h3>
+        <ol id="bugs"></ol>
+      </section>
+      <section id="files-part" aria-labelledby="files-title">
         <div class="bar">
           <h3 id="files-title">Files to check first</h3>
           <button type="button" id="copy">Copy the list</button>
@@ -63,18 +68,14 @@
         <h3 id="truth-title">What the real fix changed</h3>
         <ul id="truth-files"></ul>
       </section>
-      <section aria-labelledby="bugs-title">
-        <h3 id="bugs-title">Similar fixed bugs</h3>
-        <ol id="bugs"></ol>
-      </section>
     </div>
   </section>
 
   <section class="score" id="score" aria-labelledby="score-title">
-    <h2 id="score-title">It points the right way 56 times out of 100.</h2>
+    <h2 id="score-title">It points the right way 59 times out of 100.</h2>
     <p class="lead">Tested on 651 Airflow bugs from 2026 that it never trained on. A hit means a file the real fix changed was among the 10 it suggested.</p>
     <div id="methods"></div>
-    <p class="limit">It still misses 44 in 100. Use it to decide where to look first, not as the answer.</p>
+    <p class="limit">It still misses 41 in 100. Use it to decide where to look first, not as the answer.</p>
   </section>
 
   <section class="how" id="how" aria-labelledby="how-title">
@@ -90,7 +91,7 @@
       </li>
       <li>
         <h3>Point to the code</h3>
-        <p>Airflow files named in your traceback come first. Then come the files that the fixes of the five closest bugs changed most.</p>
+        <p>Airflow files named in your traceback come first. Then come the files that the fixes of the ten closest bugs changed most.</p>
       </li>
     </ol>
   </section>

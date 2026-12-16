@@ -10,7 +10,7 @@ confidence range:
 - Recall@5: the share of a bug's related bugs (from the answer key) found in
   the top 5 results, averaged over bugs that have any.
 - File hit@10: how often one of the files its fix really changed is among the
-  10 files most changed by the fixes of the top 5 results.
+  10 files most changed by the fixes of the top 10 results.
 """
 import argparse
 import json
@@ -29,7 +29,8 @@ BUGS = ROOT / 'data/processed/clean_bugs.jsonl'
 KEY = ROOT / 'data/processed/answer_key.jsonl'
 SPLIT = ROOT / 'data/processed/split.json'
 
-TOP_BUGS = 5
+TOP_BUGS = 5  # shown as similar bugs
+FILE_BUGS = 10  # their fixes pick the files
 TOP_FILES = 10
 MAX_FIX_FILES = 20  # the answer key skips bigger fixes too
 MAX_REPORT_FILES = 5  # files named in the report that go before the guessed ones
@@ -85,6 +86,19 @@ def predict_files(found, fix_files):
             counts[path] += 1
             first_seen.setdefault(path, rank)
     return sorted(counts, key=lambda path: (-counts[path], first_seen[path]))
+
+
+ERROR_LINE = re.compile(r'^[ \t>]*(?:\w+\.)*\w*(?:Error|Exception|Exit|Interrupt)\b')
+
+
+def only_traceback(text):
+    """Return the first traceback up to its error line, or '' if there is none."""
+    start = text.find('Traceback (most recent call last)')
+    if start < 0:
+        return ''
+    lines = text[start:].split('\n')
+    end = next((i for i, line in enumerate(lines[1:], start=2) if ERROR_LINE.match(line)), len(lines))
+    return '\n'.join(lines[:end])
 
 
 # An Airflow source path inside a traceback or link, after clean_text.py
@@ -144,18 +158,22 @@ def confidence_range(values, rounds=ROUNDS, seed=SEED):
     return means[int(rounds * 0.025)], means[int(rounds * 0.975) - 1]
 
 
-def evaluate(search, bugs, key, numbers, use_report_files=False):
-    """Return the per-bug recall and file hit values for the bugs in numbers."""
+def evaluate(search, bugs, key, numbers, use_report_files=False, query=query_text):
+    """Return the per-bug recall and file hit values for the bugs in numbers.
+
+    query turns a bug into the text to search with.
+    """
     fix_files = {n: entry['fix_files'] for n, entry in key.items() if len(entry['fix_files']) <= MAX_FIX_FILES}
     recalls, hits, scored = [], [], []
     for number in numbers:
         opened = bugs[number]['created_at']
-        found = [n for n in search(query_text(bugs[number])) if bugs[n]['closed_at'] < opened][:TOP_BUGS]
+        text = query(bugs[number])
+        found = [n for n in search(text) if bugs[n]['closed_at'] < opened][:FILE_BUGS]
         related = {item['number'] for item in key[number]['related']}
         if related:
-            recalls.append(recall(found, related))
+            recalls.append(recall(found[:TOP_BUGS], related))
         if fix_files.get(number):
-            named = report_files(query_text(bugs[number])) if use_report_files else []
+            named = report_files(text) if use_report_files else []
             hits.append(file_hit(merge_files(named, predict_files(found, fix_files)), fix_files[number]))
             scored.append((confidence(named, found, fix_files), hits[-1]))
     return recalls, hits, scored
@@ -175,6 +193,8 @@ def main():
     parser.add_argument('--part', choices=('tune', 'test'), default='tune')
     parser.add_argument('--report-files', action='store_true',
                         help='suggest files named in the report first')
+    parser.add_argument('--traceback-only', action='store_true',
+                        help='score bugs with a traceback twice: searching with only that, and with the full report')
     parser.add_argument('--bugs', type=Path, default=BUGS)
     parser.add_argument('--key', type=Path, default=KEY)
     parser.add_argument('--split', type=Path, default=SPLIT)
@@ -192,6 +212,13 @@ def main():
 
     search = make_method(args.method, args.model)({n: document_text(bug) for n, bug in bugs.items()}).search
     numbers = sorted(n for n in bugs if split[str(n)] == args.part)
+    if args.traceback_only:
+        numbers = [n for n in numbers if only_traceback(query_text(bugs[n]))]
+        for name, query in (('only the traceback', lambda bug: only_traceback(query_text(bug))),
+                            ('the full report', query_text)):
+            print(f'searching with {name}')
+            print(report(f'File hit@{TOP_FILES}', evaluate(search, bugs, key, numbers, args.report_files, query)[1]))
+        return
     recalls, hits, scored = evaluate(search, bugs, key, numbers, args.report_files)
     model = f' ({args.model})' if args.method in ('embed', 'mix') else ''
     files = ', report files first' if args.report_files else ''

@@ -13,10 +13,13 @@ the files to check first.
 
 - **Searches by meaning.** A small language model, fine-tuned on Airflow bugs,
   compares your error with 3,352 fixed ones.
+- **Shows the fix.** Each similar bug comes with the pull request that solved it.
 - **Points to code.** It lists up to 10 files, from your traceback and from what
   past fixes changed.
 - **Says how sure it is.** Every answer is marked good match, possible match,
   not sure or no match.
+- **Spots your own mistakes.** If the error was raised in your DAG file, it shows
+  that line instead of blaming Airflow.
 - **Private.** The search runs in your browser, so the text you paste is not sent
   anywhere. The first visit downloads about 31 MB.
 
@@ -31,11 +34,11 @@ There is nothing to install.
    Click one of the real bugs below the box.
 3. **Click "Find the fix".** The needles turn to the closest past bug, then the
    page moves down to the answer.
-4. **Read how sure it is.** With "Good match", start with the files. With "Not
-   sure", treat them as a guess.
-5. **Open the files from the top of the list.** "Copy the list" copies all of them.
-6. **Look at the similar bugs.** Each one links to its GitHub issue and to the pull
+4. **Read how sure it is.** With "Not sure", treat the answer as a guess. With
+   "Your own code", check the line it names first.
+5. **Look at the similar bugs.** Each one links to its GitHub issue and to the pull
    request that fixed it, so you can see how it was solved.
+6. **Open the files from the top of the list.** "Copy the list" copies all of them.
 
 For example, the "Celery traceback" bug gives a good match, with
 `celery_executor.py` first. The real fix did change that file.
@@ -46,14 +49,14 @@ traceback included.
 ## Results
 
 On 651 Airflow bugs from 2026, a file the real fix changed was among the 10
-suggested **56% of the time**, against 41% for keyword search.
+suggested **59% of the time**, against 45% for keyword search.
 
 | Method | File hit@10 | Recall@5 |
 |---|---|---|
-| BM25 keyword search | 0.406 (0.367 to 0.445) | 0.201 (0.174 to 0.231) |
-| Pretrained embeddings (all-MiniLM-L6-v2) | 0.421 (0.382 to 0.459) | 0.237 (0.207 to 0.267) |
-| Fine-tuned embeddings | 0.482 (0.444 to 0.519) | 0.301 (0.265 to 0.335) |
-| **Fine-tuned embeddings + files named in the error** | **0.559** (0.521 to 0.596) | **0.301** (0.265 to 0.335) |
+| BM25 keyword search | 0.450 (0.412 to 0.488) | 0.201 (0.174 to 0.231) |
+| Pretrained embeddings (all-MiniLM-L6-v2) | 0.475 (0.438 to 0.515) | 0.237 (0.207 to 0.267) |
+| Fine-tuned embeddings | 0.524 (0.485 to 0.564) | 0.301 (0.265 to 0.335) |
+| **Fine-tuned embeddings + files named in the error** | **0.593** (0.556 to 0.631) | **0.301** (0.265 to 0.335) |
 
 - **File hit@10:** how often a file the real fix changed is among the 10 files
   suggested (651 bugs whose fix changed source files).
@@ -69,17 +72,20 @@ The level shown with each answer says how far to trust it:
 
 | Level | File hit@10 | Share of test bugs |
 |---|---|---|
-| Good match | 0.729 (0.681 to 0.777) | 51% |
-| Possible match | 0.421 (0.360 to 0.487) | 35% |
-| Not sure | 0.286 (0.198 to 0.374) | 14% |
+| Good match | 0.788 (0.743 to 0.833) | 44% |
+| Possible match | 0.480 (0.418 to 0.539) | 39% |
+| Not sure | 0.330 (0.245 to 0.425) | 16% |
 
 [All experiments](docs/experiments.md), including the ones that did not help.
 
 ## Limits
 
-- **It is often wrong.** For 44% of the test bugs, no right file was in the 10
-  suggested, and about 1 in 4 "good match" answers had none. Use it to decide
+- **It is often wrong.** For 41% of the test bugs, no right file was in the 10
+  suggested, and about 1 in 5 "good match" answers had none. Use it to decide
   where to look first, not as the answer.
+- **A full report works better than only the error.** On the 63 test bugs with a
+  traceback, File hit@10 was 0.810 with the full report and 0.651 with only the
+  traceback. One-line errors are weaker still.
 - **It does not update by itself.** It knows only Airflow bugs fixed by a merged
   pull request, up to 8 December 2026.
 - **It reads only the start of a long report** (256 word pieces), so put the error
@@ -94,7 +100,7 @@ The level shown with each answer says how far to trust it:
 flowchart LR
   A[Pasted error] --> B[Clean the text]
   B --> C[Fine-tuned MiniLM]
-  C --> D[5 closest fixed bugs]
+  C --> D[10 closest fixed bugs]
   D --> E[Files their fixes changed]
   A --> F[Files named in the error]
   F --> G[Up to 10 files to check]

@@ -9,13 +9,17 @@ for how the scores are computed.
 
 | Method | Recall@5 | File hit@10 |
 |---|---|---|
-| Newest bugs (ignores the text) | 0.011 (0.004 to 0.019) | 0.022 (0.011 to 0.034) |
-| BM25 keyword search | 0.201 (0.174 to 0.231) | 0.406 (0.367 to 0.445) |
-| Embedding search | 0.237 (0.207 to 0.267) | 0.421 (0.382 to 0.459) |
-| BM25 and embeddings mixed | 0.269 (0.237 to 0.304) | 0.482 (0.444 to 0.524) |
-| Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.482 (0.444 to 0.519) |
-| Fine-tuned embeddings mixed with BM25 | 0.297 (0.265 to 0.333) | 0.498 (0.458 to 0.535) |
-| Fine-tuned embeddings, files named in the report first | 0.301 (0.265 to 0.335) | 0.559 (0.521 to 0.596) |
+| Newest bugs (ignores the text) | 0.011 (0.004 to 0.019) | 0.037 (0.023 to 0.051) |
+| BM25 keyword search | 0.201 (0.174 to 0.231) | 0.450 (0.412 to 0.488) |
+| Embedding search | 0.237 (0.207 to 0.267) | 0.475 (0.438 to 0.515) |
+| BM25 and embeddings mixed | 0.269 (0.237 to 0.304) | 0.515 (0.476 to 0.555) |
+| Fine-tuned embeddings | 0.301 (0.265 to 0.335) | 0.524 (0.485 to 0.564) |
+| Fine-tuned embeddings mixed with BM25 | 0.297 (0.265 to 0.333) | 0.535 (0.493 to 0.570) |
+| Fine-tuned embeddings, files named in the report first | 0.301 (0.265 to 0.335) | 0.593 (0.556 to 0.631) |
+
+All rows pick files from the 10 closest bugs. The sections below are in the order
+the work was done, and up to "The model in the browser" they used only 5. See
+[More past bugs for the files](#more-past-bugs-for-the-files).
 
 ## BM25
 
@@ -186,3 +190,58 @@ Each needle on the page is one past bug. `export_demo.py` places them with
 t-SNE, so similar bugs are close together, and the page then spreads them
 evenly around the text. The map is only for looks: the ranking uses the full
 vectors.
+
+## More past bugs for the files
+
+The files came from the fixes of the 5 closest bugs. Using more of them was tried
+on `tune`, with files named in the report first. The gain is against 5 bugs,
+compared bug by bug:
+
+| Past bugs used | File hit@10 | Gain |
+|---|---|---|
+| 5 | 0.472 | |
+| 7 | 0.493 | +0.021 (0.007 to 0.037) |
+| **10** | 0.512 | +0.039 (0.021 to 0.058) |
+| 15 | 0.498 | +0.025 (0.000 to 0.051) |
+
+Giving closer bugs a bigger vote was also tried and was not better than 10 equal
+votes. With 10 bugs, `test` went from 0.559 to 0.593. The keyword search gained as
+much (0.406 to 0.450), so this helps every method and not only the model. The page
+still shows 5 similar bugs, and Recall@5 does not change.
+
+## Stricter confidence levels
+
+Any text with an Airflow path in it used to be a good match, even a made-up path
+or a mistake in the user's own DAG. Now:
+
+- A named file counts only if a past fix changed it.
+- A similarity under 0.4 is always "no match".
+- If the last traceback line is in a `dags/` folder, the page says the error is in
+  the user's own code. Only 6 of the 654 `train` and `tune` reports with traceback
+  lines end like that, so real Airflow bugs are rarely hidden by this.
+
+| Level | File hit@10 on `tune` | On `test` | Share of `test` |
+|---|---|---|---|
+| Good match | 0.684 (0.602 to 0.767) | 0.788 (0.743 to 0.833) | 44% |
+| Possible match | 0.476 (0.414 to 0.543) | 0.480 (0.418 to 0.539) | 39% |
+| Not sure | 0.322 (0.218 to 0.414) | 0.330 (0.245 to 0.425) | 16% |
+
+One `test` bug counts as the user's own code and is in none of these rows. These
+numbers include the gain from using 10 past bugs.
+
+## Only the traceback
+
+```bash
+.venv/bin/python scripts/evaluate.py --method embed --model data/models/minilm-airflow --part test --report-files --traceback-only
+```
+
+The test searches with full reports, but a user may paste only the error. For bugs
+whose report has a traceback:
+
+| Searching with | File hit@10 on `tune` (57 bugs) | On `test` (63 bugs) |
+|---|---|---|
+| The full report | 0.474 (0.351 to 0.614) | 0.810 (0.698 to 0.889) |
+| Only the traceback | 0.421 (0.298 to 0.544) | 0.651 (0.524 to 0.762) |
+
+The groups are small, so the ranges are wide. The page asks for more words when it
+gets only an error.
