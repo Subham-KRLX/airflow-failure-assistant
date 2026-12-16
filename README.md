@@ -123,3 +123,7 @@ different numbers.
 | `demo/` | the demo page |
 | `tests/` | unit tests, including that the page and Python give the same answers |
 | `docs/` | [how the data and testing work](docs/method.md), [every experiment](docs/experiments.md) |
+
+## License
+
+[Apache 2.0](LICENSE)
