@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from scripts.export_demo import demo_bug, demo_example, to_int8
+from scripts.export_demo import demo_bug, demo_example, to_int8, to_map
 
 BUG = {
     'number': 7, 'title': 'It fails', 'body': 'first\r\nsecond\r\n', 'created_at': '2026-01-01', 'closed_at': '2026-02-01',
@@ -31,6 +31,11 @@ class ExportDemoTests(unittest.TestCase):
         small = to_int8(vectors)
         self.assertEqual(small.dtype, np.int8)
         self.assertLess(np.abs(small / 127 @ vectors.T - vectors @ vectors.T).max(), 0.01)
+
+    def test_map_fills_both_axes_and_keeps_the_order(self):
+        places = to_map([[-3, 10], [0, 30], [3, 20]])
+        self.assertEqual(places.dtype, np.dtype('<u2'))
+        self.assertEqual(places.tolist(), [[0, 0], [32768, 65535], [65535, 32768]])
 
 
 if __name__ == '__main__':

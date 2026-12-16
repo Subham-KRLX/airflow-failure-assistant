@@ -3,7 +3,8 @@
 Usage: .venv/bin/python scripts/export_demo.py --model data/models/minilm-airflow
 
 Writes the model as an 8-bit ONNX file, the past bugs with the files their
-fixes changed, and one vector per bug. Needs: onnx, onnxruntime, onnxscript.
+fixes changed, one vector per bug, and a place on the page's map for each bug.
+Needs: onnx, onnxruntime, onnxscript, scikit-learn.
 """
 import argparse
 import json
@@ -56,6 +57,20 @@ def to_int8(vectors):
     return np.round(np.asarray(vectors) * 127).astype(np.int8)
 
 
+def to_map(places):
+    """Scale 2D places to 0-65535 on each axis, stored as x, y pairs."""
+    places = np.asarray(places, dtype=np.float64)
+    low, high = places.min(axis=0), places.max(axis=0)
+    return np.round((places - low) / (high - low) * 65535).astype('<u2')
+
+
+def map_places(vectors):
+    """Put every bug on a flat map where similar bugs are close together."""
+    from sklearn.manifold import TSNE
+
+    return TSNE(metric='cosine', init='pca', random_state=7).fit_transform(np.asarray(vectors))
+
+
 def export_model(source, target):
     """Save the model as ONNX with 8-bit weights, which is about 4 times smaller."""
     import torch
@@ -103,6 +118,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     index = Embeddings({number: document_text(bug) for number, bug in bugs.items()}, args.model)
     to_int8(index.vectors).tofile(args.output / 'vectors.bin')
+    to_map(map_places(index.vectors)).tofile(args.output / 'map.bin')
     records = [demo_bug(bugs[number], fix_files[number]) for number in index.numbers]
     (args.output / 'bugs.json').write_text(json.dumps(records, separators=(',', ':')))
     examples = [demo_example(bugs[number], label, fix_files[number]) for number, label in EXAMPLES.items()]
